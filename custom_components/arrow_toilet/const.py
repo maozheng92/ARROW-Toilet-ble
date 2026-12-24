@@ -1,0 +1,61 @@
+"""Constants for the ARROW toilet BLE integration."""
+
+from __future__ import annotations
+
+DOMAIN = "arrow_toilet"
+MANUFACTURER = "ARROW"
+
+CONF_ADDRESS = "address"
+CONF_LOCAL_NAME = "local_name"
+CONF_IDLE_DISCONNECT = "idle_disconnect"
+
+DEFAULT_IDLE_DISCONNECT = 60
+
+# Advertised names used by 箭牌智联.
+LOCAL_NAME_PREFIX = "ARROW_"
+ALT_LOCAL_NAMES = ("AKB1315-A", "arrowsmart_ap", "BL602-BLE-DEV")
+
+# Primary GATT profile.
+SERVICE_UUID = "0000ffc3-0000-1000-8000-00805f9b34fb"
+WRITE_UUID = "0000ffc7-0000-1000-8000-00805f9b34fb"
+NOTIFY_UUID = "0000ffc8-0000-1000-8000-00805f9b34fb"
+
+# Alternate GATT profile used by AKB1315-A / BL602 modules.
+ALT_SERVICE_UUID = "15f1e600-a277-43fc-a484-dd39ef8a9100"
+ALT_WRITE_UUID = "15f1e602-a277-43fc-a484-dd39ef8a9100"
+ALT_NOTIFY_UUID = "15f1e601-a277-43fc-a484-dd39ef8a9100"
+
+# Local pairing material recovered from the mini-program handshake.
+PAIRING_SALT = "ar8674223##&"
+
+# Inner command bytes used by stdAirConEx_pro2byte_set / UI actions.
+CMD_WATER_TEMP = 2
+CMD_SEAT_TEMP = 3
+CMD_WATER_PRESSURE = 4
+CMD_NOZZLE_POSITION = 5
+CMD_CLEAN_MODE = 6
+CMD_HIP_WASH_TIME = 7
+CMD_WOMAN_WASH_TIME = 8
+CMD_DRY = 16
+CMD_WIND_SPEED = 17
+CMD_WIND_TEMP = 18
+CMD_NOZZLE_CLEAN = 23
+CMD_FLUSH = 24
+CMD_COVER = 26
+CMD_NIGHT_LIGHT = 28
+CMD_ATMOSPHERE_LIGHT = 29
+CMD_FOAM = 31
+CMD_STERILIZE_WATER = 32
+CMD_AUTO_CLEAN = 106
+
+ORDER_OFF = 0
+ORDER_ON = 1
+ORDER_HIP_WASH = 1
+ORDER_WOMAN_WASH = 2
+ORDER_BIG_FLUSH = 1
+ORDER_SMALL_FLUSH = 2
+ORDER_SILENT_FLUSH = 3
+ORDER_COVER_OPEN = 1
+ORDER_SEAT_OPEN = 2
+
+GEAR_OPTIONS = ["0", "1", "2", "3", "4", "5"]

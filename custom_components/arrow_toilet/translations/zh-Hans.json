@@ -1,0 +1,88 @@
+{
+  "config": {
+    "flow_title": "箭牌智能马桶",
+    "step": {
+      "user": {
+        "title": "添加箭牌马桶",
+        "description": "选择附近的箭牌马桶，或手动填写蓝牙地址和广播名称。",
+        "data": {
+          "address": "蓝牙地址",
+          "local_name": "广播名称"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "添加箭牌马桶",
+        "description": "是否添加 {name}？"
+      }
+    },
+    "abort": {
+      "already_configured": "这台马桶已经添加过了",
+      "no_devices_found": "没有发现箭牌马桶"
+    },
+    "error": {
+      "cannot_connect": "无法连接马桶"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "箭牌马桶选项",
+        "data": {
+          "idle_disconnect": "空闲断开秒数（0 表示保持连接）"
+        }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "big_flush": { "name": "大冲" },
+      "small_flush": { "name": "小冲" },
+      "silent_flush": { "name": "静音冲" },
+      "hip_wash": { "name": "臀洗" },
+      "woman_wash": { "name": "妇洗" },
+      "stop": { "name": "停止" },
+      "dry": { "name": "烘干" },
+      "open_cover": { "name": "开盖" },
+      "close_cover": { "name": "关盖" },
+      "open_seat": { "name": "开圈" },
+      "close_seat": { "name": "关圈" },
+      "foam": { "name": "泡沫盾" },
+      "nozzle_clean": { "name": "喷枪清洁" },
+      "refresh": { "name": "刷新状态" },
+      "disconnect": { "name": "断开蓝牙" }
+    },
+    "select": {
+      "water_temp": { "name": "水温档位" },
+      "seat_temp": { "name": "座温档位" },
+      "wind_temp": { "name": "风温档位" },
+      "water_pressure": { "name": "水压档位" },
+      "nozzle_position": { "name": "喷嘴位置" },
+      "wind_speed": { "name": "烘干风速" }
+    },
+    "switch": {
+      "night_light": { "name": "夜灯" },
+      "atmosphere_light": { "name": "氛围灯" },
+      "auto_clean": { "name": "智慧清洁" },
+      "sterilized_water": { "name": "电解水" }
+    },
+    "sensor": {
+      "water_temp_gear": { "name": "水温档位" },
+      "seat_temp_gear": { "name": "座温档位" },
+      "wind_temp_gear": { "name": "风温档位" },
+      "mcu_version": { "name": "电控版本" },
+      "foam_level": { "name": "泡沫液位" },
+      "error_code": { "name": "故障码" },
+      "model": { "name": "型号" }
+    },
+    "binary_sensor": {
+      "seated": { "name": "着座" },
+      "cover_open": { "name": "盖板" },
+      "seat_open": { "name": "座圈" },
+      "hip_wash_active": { "name": "臀洗中" },
+      "woman_wash_active": { "name": "妇洗中" },
+      "drying": { "name": "烘干中" },
+      "problem": { "name": "故障" },
+      "connected": { "name": "蓝牙连接" }
+    }
+  }
+}

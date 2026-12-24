@@ -1,0 +1,88 @@
+{
+  "config": {
+    "flow_title": "ARROW Toilet",
+    "step": {
+      "user": {
+        "title": "Add ARROW toilet",
+        "description": "Select a nearby ARROW toilet, or enter its Bluetooth address and advertised name.",
+        "data": {
+          "address": "Bluetooth address",
+          "local_name": "Advertised name"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "Add ARROW toilet",
+        "description": "Set up {name}?"
+      }
+    },
+    "abort": {
+      "already_configured": "This toilet is already configured",
+      "no_devices_found": "No ARROW toilets were found"
+    },
+    "error": {
+      "cannot_connect": "Unable to connect to the toilet"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ARROW toilet options",
+        "data": {
+          "idle_disconnect": "Idle disconnect (seconds, 0 keeps the connection)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "big_flush": { "name": "Big flush" },
+      "small_flush": { "name": "Small flush" },
+      "silent_flush": { "name": "Silent flush" },
+      "hip_wash": { "name": "Rear wash" },
+      "woman_wash": { "name": "Front wash" },
+      "stop": { "name": "Stop" },
+      "dry": { "name": "Dry" },
+      "open_cover": { "name": "Open lid" },
+      "close_cover": { "name": "Close lid" },
+      "open_seat": { "name": "Open seat" },
+      "close_seat": { "name": "Close seat" },
+      "foam": { "name": "Foam shield" },
+      "nozzle_clean": { "name": "Nozzle clean" },
+      "refresh": { "name": "Refresh status" },
+      "disconnect": { "name": "Disconnect Bluetooth" }
+    },
+    "select": {
+      "water_temp": { "name": "Water temperature gear" },
+      "seat_temp": { "name": "Seat temperature gear" },
+      "wind_temp": { "name": "Dryer temperature gear" },
+      "water_pressure": { "name": "Water pressure gear" },
+      "nozzle_position": { "name": "Nozzle position" },
+      "wind_speed": { "name": "Dryer speed" }
+    },
+    "switch": {
+      "night_light": { "name": "Night light" },
+      "atmosphere_light": { "name": "Atmosphere light" },
+      "auto_clean": { "name": "Auto clean" },
+      "sterilized_water": { "name": "Electrolyzed water" }
+    },
+    "sensor": {
+      "water_temp_gear": { "name": "Water temperature gear" },
+      "seat_temp_gear": { "name": "Seat temperature gear" },
+      "wind_temp_gear": { "name": "Dryer temperature gear" },
+      "mcu_version": { "name": "MCU version" },
+      "foam_level": { "name": "Foam level" },
+      "error_code": { "name": "Error code" },
+      "model": { "name": "Model" }
+    },
+    "binary_sensor": {
+      "seated": { "name": "Seated" },
+      "cover_open": { "name": "Lid" },
+      "seat_open": { "name": "Seat" },
+      "hip_wash_active": { "name": "Rear wash" },
+      "woman_wash_active": { "name": "Front wash" },
+      "drying": { "name": "Drying" },
+      "problem": { "name": "Problem" },
+      "connected": { "name": "Bluetooth connection" }
+    }
+  }
+}
