@@ -131,30 +131,55 @@ def parse_ble_frame(data: bytes) -> BleFrame | None:
     """Parse one complete device notification.
 
     Phone writes are ``AA cmd ciphertext crc``. Device notifications insert an
-    extra error byte: ``AA cmd error ciphertext crc``.
+    extra error byte: ``AA cmd error ciphertext crc``. Some stacks omit the
+    3-byte subcontract header, so both layouts are accepted.
     """
-    if len(data) < 8:
-        return None
+    frames = list(iter_ble_frames(data))
+    return frames[0] if frames else None
+
+
+def iter_ble_frames(data: bytes) -> list[BleFrame]:
+    """Return every plausible interpretation of one notification buffer."""
+    if len(data) < 6:
+        return []
+    views: list[tuple[bytes, bytes]] = []
     if data[0] == SUBCONTRACT_START and len(data) >= 3:
         declared = data[1]
         if len(data) < declared + 3:
-            return None
-        data_view = data[3 : 3 + declared]
-        raw = data[: declared + 3]
-    elif data[0] == FRAME_HEAD:
-        data_view = data
-        raw = data
-    else:
-        return None
-    if len(data_view) < 6 or data_view[0] != FRAME_HEAD:
-        return None
-    return BleFrame(
-        cmd=data_view[1],
-        error=data_view[2],
-        ciphertext=data_view[3:-2],
-        crc_bytes=data_view[-2:],
-        raw=raw,
-    )
+            return []
+        views.append((data[3 : 3 + declared], data[: declared + 3]))
+    if data[0] == FRAME_HEAD:
+        views.append((data, data))
+    elif FRAME_HEAD in data[:4]:
+        start = data.index(FRAME_HEAD)
+        views.append((data[start:], data))
+
+    frames: list[BleFrame] = []
+    seen: set[tuple[int, int, bytes]] = set()
+    for data_view, raw in views:
+        if len(data_view) < 6 or data_view[0] != FRAME_HEAD:
+            continue
+        candidates = (
+            (data_view[1], data_view[2], data_view[3:-2], data_view[-2:]),
+            (data_view[1], 0, data_view[2:-2], data_view[-2:]),
+        )
+        for cmd, error, ciphertext, crc_bytes in candidates:
+            if len(ciphertext) < 16 or len(ciphertext) % 16:
+                continue
+            key = (cmd, error, ciphertext)
+            if key in seen:
+                continue
+            seen.add(key)
+            frames.append(
+                BleFrame(
+                    cmd=cmd,
+                    error=error,
+                    ciphertext=ciphertext,
+                    crc_bytes=crc_bytes,
+                    raw=raw,
+                )
+            )
+    return frames
 
 
 def wrap_device_frame(
@@ -169,6 +194,57 @@ def wrap_device_frame(
     crc = crc16_ccitt_false(plaintext)
     packet = bytes([FRAME_HEAD, cmd, error, *ciphertext, crc & 0xFF, (crc >> 8) & 0xFF])
     return bytes([SUBCONTRACT_START, len(packet), SUBCONTRACT_END, *packet])
+
+
+MAX_PACKET_LENGTH = 512
+
+
+def take_complete_packet(buffer: bytearray) -> bytes | None:
+    """Pop one complete notification packet from a reassembly buffer."""
+    while buffer and buffer[0] not in (SUBCONTRACT_START, FRAME_HEAD):
+        del buffer[0]
+    if not buffer:
+        return None
+    if buffer[0] == SUBCONTRACT_START:
+        if len(buffer) < 3:
+            return None
+        declared = buffer[1]
+        total = declared + 3
+        if declared < 6 or total > MAX_PACKET_LENGTH:
+            del buffer[0]
+            return take_complete_packet(buffer)
+        if len(buffer) < total:
+            return None
+        packet = bytes(buffer[:total])
+        del buffer[:total]
+        return packet
+
+    size = _headerless_frame_size(buffer)
+    if size is None:
+        if len(buffer) > MAX_PACKET_LENGTH:
+            del buffer[0]
+            return take_complete_packet(buffer)
+        return None
+    packet = bytes(buffer[:size])
+    del buffer[:size]
+    return packet
+
+
+def _headerless_frame_size(buffer: bytearray) -> int | None:
+    """Return the size of a complete AA frame that has no subcontract header."""
+    if len(buffer) < 8 or buffer[0] != FRAME_HEAD:
+        return None
+    candidates = []
+    for size in range(21, min(len(buffer), MAX_PACKET_LENGTH) + 1):
+        payload = size - 5  # AA cmd error crc_lo crc_hi, RX layout
+        if payload >= 16 and payload % 16 == 0:
+            candidates.append(size)
+    for size in candidates:
+        if size == len(buffer):
+            return size
+        if size < len(buffer) and buffer[size] in (SUBCONTRACT_START, FRAME_HEAD):
+            return size
+    return None
 
 
 def crc_matches(plaintext: bytes, crc_bytes: bytes) -> bool:
@@ -353,28 +429,51 @@ class ArrowSession:
         plaintext = bytes([seq, *inner])
         return wrap_ble_frame(CMD_CONTROL, plaintext, self.session_key, self.session_iv)
 
+    def set_local_name(self, local_name: str | None, product_code: str | None = None) -> None:
+        """Update the pairing identity used by the next handshake."""
+        self.local_name = local_name
+        if product_code is not None:
+            self.product_code = product_code
+        self.pair_key = pairing_key_material(self.local_name, self.product_code)
+
     def handle_notification(self, data: bytes) -> dict[str, Any]:
         """Decrypt and interpret one notification."""
-        frame = parse_ble_frame(data)
-        if frame is None:
-            return {"ok": False, "reason": "incomplete"}
+        frames = iter_ble_frames(data)
+        if not frames:
+            parsed = parse_ble_frame(data)
+            if parsed is None:
+                return {"ok": False, "reason": "incomplete"}
+            frames = [parsed]
+        last_error: dict[str, Any] = {"ok": False, "reason": "unparsed"}
+        for frame in frames:
+            result = self._handle_frame(frame)
+            if result.get("ok"):
+                return result
+            last_error = result
+        return last_error
+
+    def _handle_frame(self, frame: BleFrame) -> dict[str, Any]:
         if frame.error:
             return {"ok": False, "reason": "device_error", "error": frame.error, "cmd": frame.cmd}
 
-        if frame.cmd == CMD_PAIR:
-            plaintext = aes_decrypt(frame.ciphertext, self.pair_key, self.pair_key)
-            if not crc_matches(plaintext, frame.crc_bytes):
-                return {"ok": False, "reason": "crc", "cmd": frame.cmd}
-            r2 = plaintext[1:]
-            mixed = xor_hex_bytes(self.r1, r2)
-            self.session_iv = mixed[:16].hex().upper()
-            self.session_key = mixed[16:].hex().upper()
-            return {"ok": True, "cmd": frame.cmd, "event": "paired"}
+        try:
+            if frame.cmd == CMD_PAIR:
+                plaintext = aes_decrypt(frame.ciphertext, self.pair_key, self.pair_key)
+                if not crc_matches(plaintext, frame.crc_bytes):
+                    return {"ok": False, "reason": "crc", "cmd": frame.cmd}
+                r2 = plaintext[1:]
+                mixed = xor_hex_bytes(self.r1, r2)
+                self.session_iv = mixed[:16].hex().upper()
+                self.session_key = mixed[16:].hex().upper()
+                return {"ok": True, "cmd": frame.cmd, "event": "paired"}
 
-        if not self.session_key or not self.session_iv:
-            return {"ok": False, "reason": "no_session", "cmd": frame.cmd}
+            if not self.session_key or not self.session_iv:
+                return {"ok": False, "reason": "no_session", "cmd": frame.cmd}
 
-        plaintext = aes_decrypt(frame.ciphertext, self.session_key, self.session_iv)
+            plaintext = aes_decrypt(frame.ciphertext, self.session_key, self.session_iv)
+        except Exception as err:  # noqa: BLE001 - bad keys or truncated frames
+            return {"ok": False, "reason": "decrypt", "error": str(err), "cmd": frame.cmd}
+
         if not crc_matches(plaintext, frame.crc_bytes):
             return {"ok": False, "reason": "crc", "cmd": frame.cmd}
 

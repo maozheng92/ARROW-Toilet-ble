@@ -41,6 +41,7 @@ crc_matches = protocol.crc_matches
 pairing_key_material = protocol.pairing_key_material
 parse_ble_frame = protocol.parse_ble_frame
 parse_status_payload = protocol.parse_status_payload
+take_complete_packet = protocol.take_complete_packet
 twos_complement_checksum = protocol.twos_complement_checksum
 wrap_ble_frame = protocol.wrap_ble_frame
 wrap_device_frame = protocol.wrap_device_frame
@@ -148,3 +149,36 @@ def test_control_roundtrip_after_session() -> None:
     assert packet[4] == CMD_CONTROL
     plain = aes_decrypt(packet[5:-2], session.session_key, session.session_iv)
     assert plain[1:] == build_inner_query()
+
+
+def test_reassemble_fragmented_notification() -> None:
+    key = pairing_key_material("ARROW_TEST")
+    plain = bytes([0, *range(32)])
+    packet = wrap_device_frame(CMD_PAIR, plain, key, key)
+    buffer = bytearray()
+    buffer.extend(packet[:20])
+    assert take_complete_packet(buffer) is None
+    buffer.extend(packet[20:40])
+    assert take_complete_packet(buffer) is None
+    buffer.extend(packet[40:])
+    assembled = take_complete_packet(buffer)
+    assert assembled == packet
+    parsed = parse_ble_frame(assembled)
+    assert parsed is not None
+    assert aes_decrypt(parsed.ciphertext, key, key) == plain
+
+
+def test_handshake_accepts_updated_local_name() -> None:
+    client = ArrowSession("ARROW_OLD")
+    client.set_local_name("ARROW_AD817Q-1")
+    pair = client.build_pair_frame()
+    plain = aes_decrypt(pair[5:-2], client.pair_key, client.pair_key)
+    r1 = plain[1:]
+    r2 = bytes((value + 1) % 10 for value in r1)
+    response = wrap_device_frame(
+        CMD_PAIR, bytes([0, *r2]), client.pair_key, client.pair_key
+    )
+    result = client.handle_notification(response)
+    assert result["ok"] is True
+    mixed = xor_hex_bytes(r1, r2)
+    assert client.session_key == mixed[16:].hex().upper()
