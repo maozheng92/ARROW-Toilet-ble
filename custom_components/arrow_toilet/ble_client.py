@@ -15,19 +15,14 @@ from bleak_retry_connector import (
 from homeassistant.components.bluetooth import async_ble_device_from_address
 from homeassistant.core import HomeAssistant, callback
 
-from .const import (
-    ALT_NOTIFY_UUID,
-    ALT_SERVICE_UUID,
-    ALT_WRITE_UUID,
-    NOTIFY_UUID,
-    SERVICE_UUID,
-    WRITE_UUID,
-)
+from .const import NOTIFY_UUID, WRITE_UUID
+from .gatt import describe_gatt, resolve_arrow_characteristics
 
 _LOGGER = logging.getLogger(__name__)
 
 WRITE_TIMEOUT = 10.0
 MAX_WRITE_ATTEMPTS = 3
+CONNECT_ATTEMPTS = 3
 
 
 class ArrowConnectionError(Exception):
@@ -54,8 +49,9 @@ class ArrowBleClient:
         self._write_lock = asyncio.Lock()
         self._connect_lock = asyncio.Lock()
         self._closing = False
-        self._notify_uuid = NOTIFY_UUID
+        self._notify_uuids: list[str] = [NOTIFY_UUID]
         self._write_uuid = WRITE_UUID
+        self._write_with_response = True
 
     @property
     def connected(self) -> bool:
@@ -67,54 +63,101 @@ class ArrowBleClient:
         async with self._connect_lock:
             if self.connected:
                 return
-            device = async_ble_device_from_address(self.hass, self.address, connectable=True)
-            if device is None:
-                raise ArrowConnectionError(f"{self.address} is not in range")
-            await close_stale_connections_by_address(self.address)
-            try:
-                client = await establish_connection(
-                    BleakClientWithServiceCache,
-                    device,
-                    self.address,
-                    disconnected_callback=self._handle_disconnect,
-                    timeout=self._connect_timeout,
-                )
-            except (BleakError, TimeoutError) as err:
-                raise ArrowConnectionError(str(err)) from err
-            self._client = client
-            try:
-                self._resolve_characteristics(client)
-                await client.start_notify(self._notify_uuid, self._handle_notify)
-            except (BleakError, EOFError, ArrowConnectionError) as err:
-                await self.async_disconnect()
-                raise ArrowConnectionError(f"notify failed: {err}") from err
-            _LOGGER.debug("Connected to %s", self.address)
+            last_error: Exception | None = None
+            for attempt in range(CONNECT_ATTEMPTS):
+                try:
+                    await self._async_connect_once()
+                    return
+                except (ArrowConnectionError, BleakError, TimeoutError, EOFError) as err:
+                    last_error = err
+                    _LOGGER.debug(
+                        "Connect attempt %s/%s to %s failed: %s",
+                        attempt + 1,
+                        CONNECT_ATTEMPTS,
+                        self.address,
+                        err,
+                    )
+                    await self.async_disconnect()
+                    await asyncio.sleep(0.6 * (attempt + 1))
+            raise ArrowConnectionError(str(last_error) if last_error else "connect failed")
+
+    async def _async_connect_once(self) -> None:
+        device = async_ble_device_from_address(self.hass, self.address, connectable=True)
+        if device is None:
+            raise ArrowConnectionError(f"{self.address} is not in range")
+        await close_stale_connections_by_address(self.address)
+        client = await establish_connection(
+            BleakClientWithServiceCache,
+            device,
+            self.address,
+            disconnected_callback=self._handle_disconnect,
+            timeout=self._connect_timeout,
+        )
+        self._client = client
+        await self._async_ensure_services(client)
+        self._resolve_characteristics(client)
+        await self._async_start_notify(client)
+        _LOGGER.debug(
+            "Connected to %s write=%s notify=%s",
+            self.address,
+            self._write_uuid,
+            self._notify_uuids,
+        )
+
+    async def _async_ensure_services(self, client: BleakClientWithServiceCache) -> None:
+        """Wait until GATT services and characteristics are populated."""
+        for _ in range(6):
+            services = list(client.services)
+            if services and any(list(service.characteristics) for service in services):
+                if resolve_arrow_characteristics(services) is not None:
+                    return
+            getter = getattr(client, "get_services", None)
+            if getter is not None:
+                try:
+                    await getter()
+                except Exception:  # noqa: BLE001 - discovery APIs differ by backend
+                    _LOGGER.debug("Service discovery retry failed for %s", self.address)
+            await asyncio.sleep(0.4)
+        services = list(client.services)
+        if not services:
+            raise ArrowConnectionError("GATT services were empty after connect")
+        if resolve_arrow_characteristics(services) is None:
+            raise ArrowConnectionError(
+                f"ARROW GATT service was not found: {describe_gatt(services)}"
+            )
 
     def _resolve_characteristics(self, client: BleakClientWithServiceCache) -> None:
-        services = {service.uuid.lower(): service for service in client.services}
-        if SERVICE_UUID in services:
-            self._write_uuid = WRITE_UUID
-            self._notify_uuid = NOTIFY_UUID
-            return
-        if ALT_SERVICE_UUID in services:
-            self._write_uuid = ALT_WRITE_UUID
-            self._notify_uuid = ALT_NOTIFY_UUID
-            return
-        # Fall back to characteristic lookup in case the service UUID is abbreviated.
-        chars = {
-            char.uuid.lower()
-            for service in client.services
-            for char in service.characteristics
-        }
-        if WRITE_UUID in chars and NOTIFY_UUID in chars:
-            self._write_uuid = WRITE_UUID
-            self._notify_uuid = NOTIFY_UUID
-            return
-        if ALT_WRITE_UUID in chars and ALT_NOTIFY_UUID in chars:
-            self._write_uuid = ALT_WRITE_UUID
-            self._notify_uuid = ALT_NOTIFY_UUID
-            return
-        raise ArrowConnectionError("ARROW GATT service was not found")
+        services = list(client.services)
+        resolved = resolve_arrow_characteristics(services)
+        if resolved is None:
+            raise ArrowConnectionError(
+                f"ARROW GATT service was not found: {describe_gatt(services)}"
+            )
+        write, notifies, used_fallback = resolved
+        self._write_uuid = str(write.uuid)
+        self._notify_uuids = [str(char.uuid) for char in notifies]
+        self._write_with_response = "write" in write.properties
+        if used_fallback:
+            _LOGGER.warning(
+                "Using fallback GATT characteristics for %s: write=%s notify=%s; map=%s",
+                self.address,
+                self._write_uuid,
+                self._notify_uuids,
+                describe_gatt(services),
+            )
+
+    async def _async_start_notify(self, client: BleakClientWithServiceCache) -> None:
+        started = 0
+        last_error: Exception | None = None
+        for uuid in self._notify_uuids:
+            try:
+                await client.start_notify(uuid, self._handle_notify)
+                started += 1
+            except (BleakError, EOFError, ValueError) as err:
+                last_error = err
+                _LOGGER.debug("Notify subscribe failed for %s %s: %s", self.address, uuid, err)
+        if started == 0:
+            raise ArrowConnectionError(f"notify failed: {last_error}")
 
     async def async_disconnect(self) -> None:
         """Tear the link down."""
@@ -125,10 +168,11 @@ class ArrowBleClient:
             return
         try:
             if client.is_connected:
-                try:
-                    await client.stop_notify(self._notify_uuid)
-                except (BleakError, EOFError):
-                    pass
+                for uuid in self._notify_uuids:
+                    try:
+                        await client.stop_notify(uuid)
+                    except (BleakError, EOFError, ValueError):
+                        pass
                 await client.disconnect()
         except (TimeoutError, BleakError, EOFError):
             _LOGGER.debug("Ignoring error while disconnecting %s", self.address)
@@ -144,23 +188,29 @@ class ArrowBleClient:
             raise ArrowConnectionError("not connected")
         async with self._write_lock:
             last_error: Exception | None = None
+            modes = [self._write_with_response, not self._write_with_response]
             for attempt in range(MAX_WRITE_ATTEMPTS):
-                try:
-                    await asyncio.wait_for(
-                        client.write_gatt_char(self._write_uuid, frame, response=True),
-                        WRITE_TIMEOUT,
-                    )
-                    _LOGGER.debug("TX %s: %s", self.address, frame.hex(" "))
-                    return
-                except (TimeoutError, BleakError, EOFError) as err:
-                    last_error = err
-                    _LOGGER.debug(
-                        "Write attempt %s/%s failed: %s",
-                        attempt + 1,
-                        MAX_WRITE_ATTEMPTS,
-                        err,
-                    )
-                    await asyncio.sleep(0.3 * (attempt + 1))
+                for response in modes:
+                    try:
+                        await asyncio.wait_for(
+                            client.write_gatt_char(
+                                self._write_uuid, frame, response=response
+                            ),
+                            WRITE_TIMEOUT,
+                        )
+                        self._write_with_response = response
+                        _LOGGER.debug("TX %s: %s", self.address, frame.hex(" "))
+                        return
+                    except (TimeoutError, BleakError, EOFError) as err:
+                        last_error = err
+                        _LOGGER.debug(
+                            "Write attempt %s/%s response=%s failed: %s",
+                            attempt + 1,
+                            MAX_WRITE_ATTEMPTS,
+                            response,
+                            err,
+                        )
+                await asyncio.sleep(0.3 * (attempt + 1))
             raise ArrowConnectionError(f"write failed: {last_error}")
 
     @callback

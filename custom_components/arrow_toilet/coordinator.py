@@ -6,26 +6,33 @@ import asyncio
 import logging
 from typing import Any
 
+from homeassistant.components.bluetooth import async_last_service_info
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .ble_client import ArrowBleClient, ArrowConnectionError
 from .const import (
+    ALT_LOCAL_NAMES,
     CONF_ADDRESS,
     CONF_IDLE_DISCONNECT,
     CONF_LOCAL_NAME,
     DEFAULT_IDLE_DISCONNECT,
     DOMAIN,
+    LOCAL_NAME_PREFIX,
 )
 from .protocol import (
     ArrowSession,
     build_inner_query,
     build_inner_set,
-    parse_ble_frame,
+    take_complete_packet,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+PAIR_TIMEOUT = 12.0
+PAIR_ATTEMPTS = 3
 
 
 class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -49,6 +56,7 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._session_event = asyncio.Event()
         self._status_event = asyncio.Event()
         self._idle_handle: asyncio.TimerHandle | None = None
+        self._pairing = False
         self.available = False
         self.data = self.session.state.as_dict()
 
@@ -64,20 +72,26 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_connect_and_sync(self) -> None:
         """Connect, complete the handshake and query status."""
-        async with self._command_lock:
-            await self._async_ensure_ready()
-            await self._async_query_status()
-            self._arm_idle()
+        try:
+            async with self._command_lock:
+                await self._async_ensure_ready()
+                await self._async_query_status()
+                self._arm_idle()
+        except ArrowConnectionError as err:
+            raise HomeAssistantError(f"ARROW toilet: {err}") from err
 
     async def async_send_pairs(self, pairs: list[tuple[int, int]]) -> None:
         """Send one or more set commands and refresh status."""
-        async with self._command_lock:
-            await self._async_ensure_ready()
-            frame = self.session.build_control_frame(build_inner_set(pairs))
-            await self.client.async_write(frame)
-            await asyncio.sleep(0.4)
-            await self._async_query_status()
-            self._arm_idle()
+        try:
+            async with self._command_lock:
+                await self._async_ensure_ready()
+                frame = self.session.build_control_frame(build_inner_set(pairs))
+                await self.client.async_write(frame)
+                await asyncio.sleep(0.4)
+                await self._async_query_status()
+                self._arm_idle()
+        except ArrowConnectionError as err:
+            raise HomeAssistantError(f"ARROW toilet: {err}") from err
 
     async def async_refresh(self) -> None:
         """Query the latest status."""
@@ -93,24 +107,86 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_ensure_ready(self) -> None:
         if self.client.connected and self.session.session_key:
             return
+        names = self._pairing_names()
+        last_error: Exception | None = None
+        for attempt in range(PAIR_ATTEMPTS):
+            name = names[attempt % len(names)] if names else self.local_name
+            try:
+                await self._async_handshake(name)
+                self.available = True
+                if name and name != self.local_name:
+                    self.local_name = name
+                    self.session.set_local_name(name)
+                return
+            except ArrowConnectionError as err:
+                last_error = err
+                _LOGGER.warning(
+                    "Handshake attempt %s/%s for %s using name %s failed: %s",
+                    attempt + 1,
+                    PAIR_ATTEMPTS,
+                    self.address,
+                    name,
+                    err,
+                )
+                await self.client.async_disconnect()
+                await asyncio.sleep(0.5)
+        raise ArrowConnectionError(str(last_error) if last_error else "pairing timed out")
+
+    async def _async_handshake(self, local_name: str | None) -> None:
+        if not local_name:
+            raise ArrowConnectionError("missing advertised local name for pairing")
         self.session.reset()
+        self.session.set_local_name(local_name)
         self._rx_buffer.clear()
         self._pair_event.clear()
         self._session_event.clear()
-        await self.client.async_connect()
-        await asyncio.sleep(0.3)
-        await self.client.async_write(self.session.build_pair_frame())
+        self._pairing = True
         try:
-            await asyncio.wait_for(self._pair_event.wait(), 8)
-        except TimeoutError as err:
-            await self.client.async_disconnect()
-            raise ArrowConnectionError("pairing timed out") from err
-        await self.client.async_write(self.session.build_session_frame())
+            await self.client.async_connect()
+            await asyncio.sleep(0.4)
+            await self.client.async_write(self.session.build_pair_frame())
+            try:
+                await asyncio.wait_for(self._pair_event.wait(), PAIR_TIMEOUT)
+            except TimeoutError as err:
+                raise ArrowConnectionError("pairing timed out") from err
+            await self.client.async_write(self.session.build_session_frame())
+            try:
+                await asyncio.wait_for(self._session_event.wait(), 8)
+            except TimeoutError:
+                _LOGGER.debug("Session confirmation timed out for %s", self.address)
+        finally:
+            self._pairing = False
+
+    def _pairing_names(self) -> list[str]:
+        names: list[str] = []
+        for value in (self._advertised_name(), self.local_name, self.entry.title):
+            if not value:
+                continue
+            text = str(value).strip()
+            if not text or text == self.address or text in names:
+                continue
+            if text.startswith(LOCAL_NAME_PREFIX) or text in ALT_LOCAL_NAMES or self.local_name == text:
+                names.append(text)
+        if self.local_name and self.local_name not in names:
+            names.append(self.local_name)
+        return names
+
+    def _advertised_name(self) -> str | None:
         try:
-            await asyncio.wait_for(self._session_event.wait(), 8)
-        except TimeoutError:
-            _LOGGER.debug("Session confirmation timed out for %s", self.address)
-        self.available = True
+            info = async_last_service_info(self.hass, self.address, connectable=True)
+        except Exception:  # noqa: BLE001 - older HA builds may not expose this helper
+            info = None
+        if info is None:
+            return None
+        advertisement = getattr(info, "advertisement", None)
+        local_name = (
+            getattr(advertisement, "local_name", None)
+            or getattr(info, "local_name", None)
+            or getattr(info, "name", None)
+        )
+        if local_name == "ARROW_F26":
+            return "ARROW_FST0819S"
+        return local_name
 
     async def _async_query_status(self) -> None:
         self._status_event.clear()
@@ -129,26 +205,17 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _consume_notification(self, data: bytes) -> None:
         self._rx_buffer.extend(data)
         while True:
-            frame = parse_ble_frame(bytes(self._rx_buffer))
-            if frame is None:
-                if self._rx_buffer and self._rx_buffer[0] not in (0x01, 0xAA):
-                    self._rx_buffer.clear()
+            packet = take_complete_packet(self._rx_buffer)
+            if packet is None:
                 break
-            consumed = len(frame.raw) if frame.raw == bytes(self._rx_buffer[: len(frame.raw)]) else len(self._rx_buffer)
-            # parse_ble_frame uses the whole buffer when complete; drop consumed bytes.
-            if self._rx_buffer[0] == 0x01 and len(self._rx_buffer) >= 3:
-                consumed = self._rx_buffer[1] + 3
-            else:
-                consumed = len(self._rx_buffer)
-            packet = bytes(self._rx_buffer[:consumed])
-            del self._rx_buffer[:consumed]
             try:
                 result = self.session.handle_notification(packet)
             except Exception:  # noqa: BLE001 - keep the notify path alive
                 _LOGGER.exception("Failed to decode notification from %s", self.address)
                 continue
             if not result.get("ok"):
-                _LOGGER.debug("Ignored notification from %s: %s", self.address, result)
+                log = _LOGGER.warning if self._pairing else _LOGGER.debug
+                log("Ignored notification from %s: %s packet=%s", self.address, result, packet.hex(" "))
                 continue
             event = result.get("event")
             if event == "paired":

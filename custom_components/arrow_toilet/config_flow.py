@@ -23,9 +23,22 @@ from .const import (
 )
 
 
+def _advertised_name(info: BluetoothServiceInfoBleak) -> str | None:
+    """Return the pairing name advertised by the toilet."""
+    advertisement = getattr(info, "advertisement", None)
+    local_name = (
+        getattr(advertisement, "local_name", None)
+        or getattr(info, "local_name", None)
+        or info.name
+    )
+    if local_name == "ARROW_F26":
+        return "ARROW_FST0819S"
+    return local_name
+
+
 def _is_arrow_device(info: BluetoothServiceInfoBleak) -> bool:
     name = info.name or ""
-    local_name = getattr(info, "local_name", None) or name
+    local_name = _advertised_name(info) or name
     if local_name.startswith(LOCAL_NAME_PREFIX) or name.startswith(LOCAL_NAME_PREFIX):
         return True
     return local_name in ALT_LOCAL_NAMES or name in ALT_LOCAL_NAMES
@@ -78,8 +91,8 @@ class ArrowToiletConfigFlow(ConfigFlow, domain=DOMAIN):
             local_name = None
             title = address
             if discovery is not None:
-                local_name = discovery.name
-                title = discovery.name or address
+                local_name = _advertised_name(discovery)
+                title = local_name or discovery.name or address
             elif user_input.get(CONF_LOCAL_NAME):
                 local_name = user_input[CONF_LOCAL_NAME]
                 title = local_name
@@ -111,10 +124,10 @@ class ArrowToiletConfigFlow(ConfigFlow, domain=DOMAIN):
         self, discovery: BluetoothServiceInfoBleak
     ) -> ConfigFlowResult:
         return self.async_create_entry(
-            title=discovery.name or discovery.address,
+            title=_advertised_name(discovery) or discovery.name or discovery.address,
             data={
                 CONF_ADDRESS: discovery.address,
-                CONF_LOCAL_NAME: discovery.name,
+                CONF_LOCAL_NAME: _advertised_name(discovery),
             },
         )
 
