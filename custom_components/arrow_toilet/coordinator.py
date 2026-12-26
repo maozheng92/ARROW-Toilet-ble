@@ -31,8 +31,8 @@ from .protocol import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PAIR_TIMEOUT = 12.0
-PAIR_ATTEMPTS = 3
+PAIR_TIMEOUT = 4.0
+PAIR_ATTEMPTS = 2
 
 
 class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -57,6 +57,9 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._status_event = asyncio.Event()
         self._idle_handle: asyncio.TimerHandle | None = None
         self._pairing = False
+        self._rx_chunks = 0
+        self._last_rx = b""
+        self._last_decode: dict[str, Any] | None = None
         self.available = False
         self.data = self.session.state.as_dict()
 
@@ -114,9 +117,6 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             try:
                 await self._async_handshake(name)
                 self.available = True
-                if name and name != self.local_name:
-                    self.local_name = name
-                    self.session.set_local_name(name)
                 return
             except ArrowConnectionError as err:
                 last_error = err
@@ -135,20 +135,61 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_handshake(self, local_name: str | None) -> None:
         if not local_name:
             raise ArrowConnectionError("missing advertised local name for pairing")
-        self.session.reset()
-        self.session.set_local_name(local_name)
         self._rx_buffer.clear()
         self._pair_event.clear()
         self._session_event.clear()
+        self._rx_chunks = 0
+        self._last_rx = b""
+        self._last_decode = None
         self._pairing = True
+        names: list[str] = []
+        for value in (local_name, *self._pairing_names()):
+            for candidate in self._expand_pairing_name(value):
+                if candidate not in names:
+                    names.append(candidate)
+        strategies = (
+            (True, False),
+            (False, False),
+            (True, True),
+            (False, True),
+        )
         try:
             await self.client.async_connect()
-            await asyncio.sleep(0.4)
-            await self.client.async_write(self.session.build_pair_frame())
-            try:
-                await asyncio.wait_for(self._pair_event.wait(), PAIR_TIMEOUT)
-            except TimeoutError as err:
-                raise ArrowConnectionError("pairing timed out") from err
+            await asyncio.sleep(0.8)
+            paired_name: str | None = None
+            for index, name in enumerate(names):
+                name_strategies = strategies if index == 0 else ((True, False),)
+                for with_response, chunked in name_strategies:
+                    self.session.reset()
+                    self.session.set_local_name(name)
+                    self._pair_event.clear()
+                    self._rx_buffer.clear()
+                    self.client.set_write_options(
+                        with_response=with_response, chunked=chunked
+                    )
+                    _LOGGER.warning(
+                        "Pairing %s with name %s write_response=%s chunked=%s mtu=%s",
+                        self.address,
+                        name,
+                        with_response,
+                        chunked,
+                        self.client.mtu_size,
+                    )
+                    await self.client.async_write(self.session.build_pair_frame())
+                    try:
+                        await asyncio.wait_for(self._pair_event.wait(), PAIR_TIMEOUT)
+                    except TimeoutError:
+                        if self._rx_chunks == 0:
+                            continue
+                        break
+                    paired_name = name
+                    break
+                if paired_name:
+                    break
+            if not paired_name:
+                raise ArrowConnectionError(self._pairing_timeout_detail(local_name))
+            if paired_name != self.local_name:
+                self.local_name = paired_name
             await self.client.async_write(self.session.build_session_frame())
             try:
                 await asyncio.wait_for(self._session_event.wait(), 8)
@@ -156,6 +197,17 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.debug("Session confirmation timed out for %s", self.address)
         finally:
             self._pairing = False
+            self.client.set_write_options(chunked=False)
+
+    def _pairing_timeout_detail(self, local_name: str) -> str:
+        last = self._last_decode or {}
+        rx = self._last_rx.hex(" ") if self._last_rx else "none"
+        return (
+            "pairing timed out"
+            f" (name={local_name}, rx_chunks={self._rx_chunks},"
+            f" last_decode={last.get('reason', 'none')},"
+            f" last_rx={rx})"
+        )
 
     def _pairing_names(self) -> list[str]:
         names: list[str] = []
@@ -169,6 +221,22 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 names.append(text)
         if self.local_name and self.local_name not in names:
             names.append(self.local_name)
+        return names
+
+    def _expand_pairing_name(self, local_name: str) -> list[str]:
+        names: list[str] = []
+        for value in (local_name, local_name.replace(" ", "_"), local_name.replace(" ", "")):
+            if value and value not in names:
+                names.append(value)
+            if value and not value.startswith(LOCAL_NAME_PREFIX):
+                prefixed = f"{LOCAL_NAME_PREFIX}{value}"
+                if prefixed not in names:
+                    names.append(prefixed)
+        if "AKB1132-P" in local_name:
+            for suffix in ("", "L", "M"):
+                candidate = f"{LOCAL_NAME_PREFIX}AKB1132-P{suffix}"
+                if candidate not in names:
+                    names.append(candidate)
         return names
 
     def _advertised_name(self) -> str | None:
@@ -203,6 +271,10 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.hass.loop.call_soon_threadsafe(self._consume_notification, data)
 
     def _consume_notification(self, data: bytes) -> None:
+        self._rx_chunks += 1
+        self._last_rx = data
+        if self._pairing:
+            _LOGGER.warning("RX chunk from %s: %s", self.address, data.hex(" "))
         self._rx_buffer.extend(data)
         while True:
             packet = take_complete_packet(self._rx_buffer)
@@ -213,6 +285,7 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except Exception:  # noqa: BLE001 - keep the notify path alive
                 _LOGGER.exception("Failed to decode notification from %s", self.address)
                 continue
+            self._last_decode = result
             if not result.get("ok"):
                 log = _LOGGER.warning if self._pairing else _LOGGER.debug
                 log("Ignored notification from %s: %s packet=%s", self.address, result, packet.hex(" "))
