@@ -23,6 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 WRITE_TIMEOUT = 10.0
 MAX_WRITE_ATTEMPTS = 3
 CONNECT_ATTEMPTS = 3
+DEFAULT_WRITE_CHUNK = 20
 
 
 class ArrowConnectionError(Exception):
@@ -52,6 +53,9 @@ class ArrowBleClient:
         self._notify_uuids: list[str] = [NOTIFY_UUID]
         self._write_uuid = WRITE_UUID
         self._write_with_response = True
+        self._chunk_writes = False
+        self.mtu_size = 23
+        self.last_write_mode = "response"
 
     @property
     def connected(self) -> bool:
@@ -96,13 +100,26 @@ class ArrowBleClient:
         self._client = client
         await self._async_ensure_services(client)
         self._resolve_characteristics(client)
+        await self._async_prepare_mtu(client)
         await self._async_start_notify(client)
-        _LOGGER.debug(
-            "Connected to %s write=%s notify=%s",
+        _LOGGER.info(
+            "Connected to %s write=%s notify=%s mtu=%s",
             self.address,
             self._write_uuid,
             self._notify_uuids,
+            self.mtu_size,
         )
+
+    async def _async_prepare_mtu(self, client: BleakClientWithServiceCache) -> None:
+        """Ask BlueZ for the negotiated MTU when the backend supports it."""
+        backend = getattr(client, "_backend", None)
+        acquire = getattr(backend, "_acquire_mtu", None)
+        if acquire is not None:
+            try:
+                await acquire()
+            except Exception:  # noqa: BLE001 - proxy backends may not expose MTU
+                _LOGGER.debug("MTU acquire failed for %s", self.address)
+        self.mtu_size = int(getattr(client, "mtu_size", 23) or 23)
 
     async def _async_ensure_services(self, client: BleakClientWithServiceCache) -> None:
         """Wait until GATT services and characteristics are populated."""
@@ -179,6 +196,13 @@ class ArrowBleClient:
         finally:
             self._closing = False
 
+    def set_write_options(self, *, with_response: bool | None = None, chunked: bool | None = None) -> None:
+        """Override the next write mode used by handshake retries."""
+        if with_response is not None:
+            self._write_with_response = with_response
+        if chunked is not None:
+            self._chunk_writes = chunked
+
     async def async_write(self, frame: bytes) -> None:
         """Write one framed packet."""
         if not self.connected:
@@ -186,20 +210,33 @@ class ArrowBleClient:
         client = self._client
         if client is None:
             raise ArrowConnectionError("not connected")
+        chunks = self._write_chunks(frame)
         async with self._write_lock:
             last_error: Exception | None = None
             modes = [self._write_with_response, not self._write_with_response]
             for attempt in range(MAX_WRITE_ATTEMPTS):
                 for response in modes:
                     try:
-                        await asyncio.wait_for(
-                            client.write_gatt_char(
-                                self._write_uuid, frame, response=response
-                            ),
-                            WRITE_TIMEOUT,
-                        )
+                        for chunk in chunks:
+                            await asyncio.wait_for(
+                                client.write_gatt_char(
+                                    self._write_uuid, chunk, response=response
+                                ),
+                                WRITE_TIMEOUT,
+                            )
+                            if len(chunks) > 1:
+                                await asyncio.sleep(0.04)
                         self._write_with_response = response
-                        _LOGGER.debug("TX %s: %s", self.address, frame.hex(" "))
+                        self.last_write_mode = (
+                            f"{'chunked-' if len(chunks) > 1 else ''}"
+                            f"{'response' if response else 'no-response'}"
+                        )
+                        _LOGGER.debug(
+                            "TX %s (%s): %s",
+                            self.address,
+                            self.last_write_mode,
+                            frame.hex(" "),
+                        )
                         return
                     except (TimeoutError, BleakError, EOFError) as err:
                         last_error = err
@@ -212,6 +249,14 @@ class ArrowBleClient:
                         )
                 await asyncio.sleep(0.3 * (attempt + 1))
             raise ArrowConnectionError(f"write failed: {last_error}")
+
+    def _write_chunks(self, frame: bytes) -> list[bytes]:
+        if not self._chunk_writes:
+            return [frame]
+        size = DEFAULT_WRITE_CHUNK
+        if self.mtu_size > 23:
+            size = max(DEFAULT_WRITE_CHUNK, self.mtu_size - 3)
+        return [frame[index : index + size] for index in range(0, len(frame), size)]
 
     @callback
     def _handle_notify(self, _sender: object, data: bytearray) -> None:
