@@ -39,6 +39,7 @@ build_inner_set = protocol.build_inner_set
 crc16_ccitt_false = protocol.crc16_ccitt_false
 crc_matches = protocol.crc_matches
 pairing_key_material = protocol.pairing_key_material
+headered_frame_size = protocol.headered_frame_size
 parse_ble_frame = protocol.parse_ble_frame
 parse_status_payload = protocol.parse_status_payload
 take_complete_packet = protocol.take_complete_packet
@@ -180,6 +181,30 @@ def test_reassemble_fragmented_notification() -> None:
     parsed = parse_ble_frame(assembled)
     assert parsed is not None
     assert aes_decrypt(parsed.ciphertext, key, key) == plain
+
+
+def test_akb1132_pair_reply_uses_total_length() -> None:
+    packet = bytes.fromhex(
+        "01 38 00 aa 00 00 c2 8a 65 98 a3 1a c1 44 85 01 8f 29 b3 ab "
+        "a3 a1 60 59 8d cf 9b ce d8 36 96 ec 9b 84 15 56 83 60 00 ad "
+        "28 e3 37 78 f4 c4 88 f4 43 c2 a3 44 78 82 1c 83"
+    )
+    assert len(packet) == 56
+    assert packet[1] == 0x38
+    assert headered_frame_size(packet) == 56
+    buffer = bytearray(packet[:20])
+    assert take_complete_packet(buffer) is None
+    buffer.extend(packet[20:])
+    assembled = take_complete_packet(buffer)
+    assert assembled == packet
+    parsed = parse_ble_frame(assembled)
+    assert parsed is not None
+    assert parsed.cmd == CMD_PAIR
+    assert parsed.error == 0
+    key = pairing_key_material("ARROW_AKB1132-P")
+    plain = aes_decrypt(parsed.ciphertext, key, key)
+    assert len(plain) == 33
+    assert crc_matches(plain, parsed.crc_bytes)
 
 
 def test_handshake_accepts_updated_local_name() -> None:
