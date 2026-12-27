@@ -33,6 +33,7 @@
 - CRC：CRC-16/CCITT-FALSE，覆盖加密前的明文，小端放置。
 - 手机写入帧为 `AA cmd ciphertext crc`。
 - 设备通知帧在 `cmd` 后多 1 字节错误码：`AA cmd error ciphertext crc`。通知同样带 3 字节分包头。
+- 小程序写入时，分包头第 2 字节是 `AA` 载荷长度。AKB1132-P 的回包里，这一字节是整包长度，包含 3 字节分包头。
 
 ## 内层电控帧
 

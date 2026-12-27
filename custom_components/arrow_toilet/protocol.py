@@ -145,10 +145,10 @@ def iter_ble_frames(data: bytes) -> list[BleFrame]:
         return []
     views: list[tuple[bytes, bytes]] = []
     if data[0] == SUBCONTRACT_START and len(data) >= 3:
-        declared = data[1]
-        if len(data) < declared + 3:
+        size = headered_frame_size(data)
+        if size is None:
             return []
-        views.append((data[3 : 3 + declared], data[: declared + 3]))
+        views.append((data[3:size], data[:size]))
     if data[0] == FRAME_HEAD:
         views.append((data, data))
     elif FRAME_HEAD in data[:4]:
@@ -210,14 +210,25 @@ def take_complete_packet(buffer: bytearray) -> bytes | None:
         if len(buffer) < 3:
             return None
         declared = buffer[1]
-        total = declared + 3
-        if declared < 6 or total > MAX_PACKET_LENGTH:
+        if declared < 6 or declared > MAX_PACKET_LENGTH:
             del buffer[0]
             return take_complete_packet(buffer)
-        if len(buffer) < total:
-            return None
-        packet = bytes(buffer[:total])
-        del buffer[:total]
+        size = headered_frame_size(buffer)
+        if size is not None and size > MAX_PACKET_LENGTH:
+            size = None
+        if size is None:
+            # Some toilets put the whole notification length in byte 1.
+            # Others put only the AA payload length, so wait for either size.
+            needed = declared if len(buffer) < declared else declared + 3
+            if needed > MAX_PACKET_LENGTH:
+                del buffer[0]
+                return take_complete_packet(buffer)
+            if len(buffer) < needed:
+                return None
+            del buffer[0]
+            return take_complete_packet(buffer)
+        packet = bytes(buffer[:size])
+        del buffer[:size]
         return packet
 
     size = _headerless_frame_size(buffer)
@@ -229,6 +240,40 @@ def take_complete_packet(buffer: bytearray) -> bytes | None:
     packet = bytes(buffer[:size])
     del buffer[:size]
     return packet
+
+
+def headered_frame_size(data: bytes | bytearray) -> int | None:
+    """Return the complete size of a subcontracted notification.
+
+    The mini-program writes the AA payload length in byte 1. AKB1132-P replies
+    with the full notification length, including the 3-byte header.
+    """
+    if len(data) < 6 or data[0] != SUBCONTRACT_START:
+        return None
+    declared = data[1]
+    if declared < 6:
+        return None
+    candidates = []
+    if len(data) >= declared + 3:
+        candidates.append(declared + 3)
+    if len(data) >= declared:
+        candidates.append(declared)
+    for size in candidates:
+        if size > len(data) or size > MAX_PACKET_LENGTH or data[3] != FRAME_HEAD:
+            continue
+        if _valid_inner_frame(bytes(data[3:size])):
+            return size
+    return None
+
+
+def _valid_inner_frame(inner: bytes) -> bool:
+    if len(inner) < 6 or inner[0] != FRAME_HEAD:
+        return False
+    rx_payload = len(inner) - 5
+    tx_payload = len(inner) - 4
+    return (rx_payload >= 16 and rx_payload % 16 == 0) or (
+        tx_payload >= 16 and tx_payload % 16 == 0
+    )
 
 
 def _headerless_frame_size(buffer: bytearray) -> int | None:
