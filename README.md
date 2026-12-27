@@ -1,6 +1,6 @@
 # ARROW Toilet BLE
 
-非官方 Home Assistant 集成，通过蓝牙本地控制箭牌智能马桶。协议来自本仓库 `app/` 目录中的「箭牌智联」微信小程序包，不依赖箭牌云端账号。
+非官方 Home Assistant 集成，通过蓝牙本地控制箭牌智能马桶。协议来自本仓库 `app/` 目录中的「箭牌智联」微信小程序包，不依赖箭牌云端账号。集成图标使用该小程序的头像，放在 `custom_components/arrow_toilet/brand/`。Home Assistant 2026.3 及以上会在集成页面显示这个图标。
 
 本项目与箭牌家居集团股份有限公司无隶属或授权关系。「箭牌」「ARROW」商标归权利人所有。
 
