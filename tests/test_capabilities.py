@@ -31,6 +31,9 @@ def test_akb1132_hides_modes_missing_from_the_old_mini_program() -> None:
         "hip_help",
         "pulse_clean",
         "pulse_frequency",
+        "hip_wash_time",
+        "woman_wash_time",
+        "swing_width",
     }
 
 

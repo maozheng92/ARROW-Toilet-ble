@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 # AKB1132-P is not in the mini-program's new-product list, so it opens the
-# older control page. That page has no SPA妇洗, 按摩臀洗 or 助便畅洗. Pulse wash
-# is also absent on this model.
+# older control page. That page has no SPA妇洗, 按摩臀洗 or 助便畅洗. Pulse wash,
+# wash duration and swing width are also absent on this model.
 AKB1132_UNSUPPORTED_KEYS = frozenset(
     {
         "woman_spa",
@@ -12,6 +12,9 @@ AKB1132_UNSUPPORTED_KEYS = frozenset(
         "hip_help",
         "pulse_clean",
         "pulse_frequency",
+        "hip_wash_time",
+        "woman_wash_time",
+        "swing_width",
     }
 )
 
