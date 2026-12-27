@@ -113,6 +113,20 @@ def test_handshake_derives_session_keys() -> None:
     mixed = xor_hex_bytes(r1, r2)
     assert client.session_iv == mixed[:16].hex().upper()
     assert client.session_key == mixed[16:].hex().upper()
+
+    noted = ArrowSession("ARROW_AD817Q-1")
+    noted.r1 = r1
+    noted_response = wrap_device_frame(
+        CMD_PAIR, response_plain, noted.pair_key, noted.pair_key, error=2
+    )
+    noted_result = noted.handle_notification(noted_response)
+    assert noted_result["ok"] is True
+    busy = wrap_device_frame(
+        CMD_PAIR, response_plain, noted.pair_key, noted.pair_key, error=8
+    )
+    busy_result = ArrowSession("ARROW_AD817Q-1").handle_notification(busy)
+    assert busy_result["ok"] is False
+    assert busy_result["reason"] == "device_busy"
     # Device-side object is unused except to keep the helper imported symmetrically.
     assert device.pair_key == client.pair_key
 

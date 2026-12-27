@@ -25,6 +25,7 @@ SUBCONTRACT_END = 0x00
 CMD_PAIR = 0x00
 CMD_SESSION = 0x04
 CMD_CONTROL = 0x05
+DEVICE_BUSY = 8
 
 INNER_QUERY_TYPE = 0x03
 INNER_QUERY_CMD = 0x01
@@ -453,14 +454,22 @@ class ArrowSession:
         return last_error
 
     def _handle_frame(self, frame: BleFrame) -> dict[str, Any]:
-        if frame.error:
-            return {"ok": False, "reason": "device_error", "error": frame.error, "cmd": frame.cmd}
+        # The mini-program only aborts on error 8 (device already connected).
+        # Other status bytes are logged and the payload is still decrypted.
+        if frame.error == DEVICE_BUSY:
+            return {"ok": False, "reason": "device_busy", "error": frame.error, "cmd": frame.cmd}
 
         try:
             if frame.cmd == CMD_PAIR:
                 plaintext = aes_decrypt(frame.ciphertext, self.pair_key, self.pair_key)
                 if not crc_matches(plaintext, frame.crc_bytes):
-                    return {"ok": False, "reason": "crc", "cmd": frame.cmd}
+                    reason = "device_error" if frame.error else "crc"
+                    return {
+                        "ok": False,
+                        "reason": reason,
+                        "error": frame.error,
+                        "cmd": frame.cmd,
+                    }
                 r2 = plaintext[1:]
                 mixed = xor_hex_bytes(self.r1, r2)
                 self.session_iv = mixed[:16].hex().upper()
@@ -472,10 +481,17 @@ class ArrowSession:
 
             plaintext = aes_decrypt(frame.ciphertext, self.session_key, self.session_iv)
         except Exception as err:  # noqa: BLE001 - bad keys or truncated frames
-            return {"ok": False, "reason": "decrypt", "error": str(err), "cmd": frame.cmd}
+            reason = "device_error" if frame.error else "decrypt"
+            return {
+                "ok": False,
+                "reason": reason,
+                "error": frame.error or str(err),
+                "cmd": frame.cmd,
+            }
 
         if not crc_matches(plaintext, frame.crc_bytes):
-            return {"ok": False, "reason": "crc", "cmd": frame.cmd}
+            reason = "device_error" if frame.error else "crc"
+            return {"ok": False, "reason": reason, "error": frame.error, "cmd": frame.cmd}
 
         if frame.cmd == CMD_SESSION:
             model_bytes = plaintext[2:] if len(plaintext) > 2 else b""
