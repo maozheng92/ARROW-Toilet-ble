@@ -40,6 +40,11 @@
       "silent_flush": { "name": "静音冲" },
       "hip_wash": { "name": "臀洗" },
       "woman_wash": { "name": "妇洗" },
+      "one_key_hip_wash": { "name": "一键臀洗" },
+      "one_key_woman_wash": { "name": "一键妇洗" },
+      "hip_massage": { "name": "按摩臀洗" },
+      "woman_spa": { "name": "SPA妇洗" },
+      "hip_help": { "name": "助便畅洗" },
       "stop": { "name": "停止" },
       "dry": { "name": "烘干" },
       "open_cover": { "name": "开盖" },
@@ -58,7 +63,11 @@
       "nozzle_position": { "name": "喷嘴位置" },
       "wind_speed": { "name": "烘干风速" },
       "foam_concentration": { "name": "泡沫盾浓度" },
-      "foam_mode": { "name": "泡沫盾触发" }
+      "foam_mode": { "name": "泡沫盾触发" },
+      "hip_wash_time": { "name": "臀洗时长" },
+      "woman_wash_time": { "name": "妇洗时长" },
+      "swing_width": { "name": "摆动幅度" },
+      "pulse_frequency": { "name": "脉冲频率" }
     },
     "switch": {
       "night_light": { "name": "夜灯" },
@@ -68,7 +77,10 @@
       "foam": { "name": "泡沫盾" },
       "auto_foam": { "name": "自动泡沫盾" },
       "water_smart_temp": { "name": "水温智慧温感" },
-      "seat_smart_temp": { "name": "座温智慧温感" }
+      "seat_smart_temp": { "name": "座温智慧温感" },
+      "move_clean": { "name": "移动清洗" },
+      "cool_hot_clean": { "name": "冷热交替" },
+      "pulse_clean": { "name": "脉冲清洗" }
     },
     "sensor": {
       "water_temp_gear": { "name": "水温档位" },
@@ -85,6 +97,9 @@
       "seat_open": { "name": "座圈" },
       "hip_wash_active": { "name": "臀洗中" },
       "woman_wash_active": { "name": "妇洗中" },
+      "one_key_hip_active": { "name": "一键臀洗中" },
+      "one_key_woman_active": { "name": "一键妇洗中" },
+      "pulse_clean_active": { "name": "脉冲清洗中" },
       "drying": { "name": "烘干中" },
       "foam_active": { "name": "泡沫盾" },
       "problem": { "name": "故障" },

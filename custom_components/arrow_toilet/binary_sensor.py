@@ -57,6 +57,24 @@ BINARY_SENSORS: tuple[ArrowBinaryDescription, ...] = (
         device_class=BinarySensorDeviceClass.RUNNING,
     ),
     ArrowBinaryDescription(
+        key="one_key_hip",
+        translation_key="one_key_hip_active",
+        status_key="one_key_hip",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+    ArrowBinaryDescription(
+        key="one_key_woman",
+        translation_key="one_key_woman_active",
+        status_key="one_key_woman",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+    ArrowBinaryDescription(
+        key="pulse_clean",
+        translation_key="pulse_clean_active",
+        status_key="pulse_active",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+    ArrowBinaryDescription(
         key="drying",
         translation_key="drying",
         status_key="drying",

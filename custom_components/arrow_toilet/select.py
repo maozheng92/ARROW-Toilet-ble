@@ -12,16 +12,23 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import (
     CMD_FOAM_CONCENTRATION,
     CMD_FOAM_MODE,
+    CMD_HIP_WASH_TIME,
+    CMD_MASSAGE,
     CMD_NOZZLE_POSITION,
     CMD_SEAT_TEMP,
+    CMD_SWING_WIDTH,
     CMD_WATER_PRESSURE,
     CMD_WATER_TEMP,
     CMD_WIND_SPEED,
     CMD_WIND_TEMP,
+    CMD_WOMAN_WASH_TIME,
     DOMAIN,
     FOAM_CONCENTRATION_OPTIONS,
     FOAM_MODE_OPTIONS,
     GEAR_OPTIONS,
+    PULSE_FREQUENCY_OPTIONS,
+    SWING_OPTIONS,
+    WASH_TIME_OPTIONS,
 )
 from .coordinator import ArrowToiletCoordinator
 from .entity import ArrowToiletEntity
@@ -95,6 +102,37 @@ SELECTS: tuple[ArrowSelectDescription, ...] = (
         options=list(FOAM_MODE_OPTIONS),
         orders=FOAM_MODE_OPTIONS,
     ),
+    ArrowSelectDescription(
+        key="hip_wash_time",
+        translation_key="hip_wash_time",
+        status_key="hip_wash_time",
+        command=CMD_HIP_WASH_TIME,
+        options=list(WASH_TIME_OPTIONS),
+        orders=WASH_TIME_OPTIONS,
+    ),
+    ArrowSelectDescription(
+        key="woman_wash_time",
+        translation_key="woman_wash_time",
+        status_key="woman_wash_time",
+        command=CMD_WOMAN_WASH_TIME,
+        options=list(WASH_TIME_OPTIONS),
+        orders=WASH_TIME_OPTIONS,
+    ),
+    ArrowSelectDescription(
+        key="swing_width",
+        translation_key="swing_width",
+        status_key="swing_width",
+        command=CMD_SWING_WIDTH,
+        options=SWING_OPTIONS,
+    ),
+    ArrowSelectDescription(
+        key="pulse_frequency",
+        translation_key="pulse_frequency",
+        status_key="massage_class",
+        command=CMD_MASSAGE,
+        options=list(PULSE_FREQUENCY_OPTIONS),
+        orders=PULSE_FREQUENCY_OPTIONS,
+    ),
 )
 
 
@@ -131,7 +169,15 @@ class ArrowToiletSelect(ArrowToiletEntity, SelectEntity):
             for label, order in orders.items():
                 if order == int(value):
                     return label
-            return None
+            if self.entity_description.status_key in {"hip_wash_time", "woman_wash_time"}:
+                label = f"{int(value)}秒"
+                if label not in self._attr_options:
+                    self._attr_options = [*self._attr_options, label]
+                return label
+            option = str(int(value))
+            if option not in self._attr_options:
+                self._attr_options = [*self._attr_options, option]
+            return option
         option = str(int(value))
         if option not in self._attr_options:
             self._attr_options = [*self._attr_options, option]
@@ -140,7 +186,14 @@ class ArrowToiletSelect(ArrowToiletEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Write the selected gear."""
         orders = self.entity_description.orders
-        order = orders[option] if orders else int(option)
+        if orders and option in orders:
+            order = orders[option]
+        elif option.endswith("秒"):
+            order = int(option[:-1])
+        else:
+            order = int(option)
+        if self.entity_description.command in (CMD_HIP_WASH_TIME, CMD_WOMAN_WASH_TIME):
+            order //= 10
         await self.coordinator.async_send_pairs(
             [(self.entity_description.command, order)]
         )

@@ -319,6 +319,18 @@ class ToiletState:
     wind_speed: int | None = None
     hip_wash: bool = False
     woman_wash: bool = False
+    one_key_hip: bool = False
+    one_key_woman: bool = False
+    woman_spa: bool = False
+    hip_massage: bool = False
+    hip_help: bool = False
+    move_clean: bool = False
+    cool_hot_clean: bool = False
+    pulse_clean: bool = False
+    massage_class: int | None = None
+    swing_width: int | None = None
+    hip_wash_time: int | None = None
+    woman_wash_time: int | None = None
     drying: bool = False
     big_flush: bool = False
     small_flush: bool = False
@@ -355,6 +367,19 @@ class ToiletState:
             "wind_speed": self.wind_speed,
             "hip_wash": self.hip_wash,
             "woman_wash": self.woman_wash,
+            "one_key_hip": self.one_key_hip,
+            "one_key_woman": self.one_key_woman,
+            "woman_spa": self.woman_spa,
+            "hip_massage": self.hip_massage,
+            "hip_help": self.hip_help,
+            "move_clean": self.move_clean,
+            "cool_hot_clean": self.cool_hot_clean,
+            "pulse_clean": self.pulse_clean,
+            "pulse_active": self.pulse_clean or bool(self.massage_class),
+            "massage_class": self.massage_class,
+            "swing_width": self.swing_width,
+            "hip_wash_time": self.hip_wash_time,
+            "woman_wash_time": self.woman_wash_time,
             "drying": self.drying,
             "big_flush": self.big_flush,
             "small_flush": self.small_flush,
@@ -405,6 +430,7 @@ def parse_status_payload(inner: bytes, previous: ToiletState | None = None) -> T
     state.nozzle_position = get(3)
     state.wind_temp = get(4)
     state.wind_speed = get(5)
+    state.massage_class = get(6)
     flags10 = get(10)
     flags12 = get(12)
     flags14 = get(14)
@@ -417,8 +443,14 @@ def parse_status_payload(inner: bytes, previous: ToiletState | None = None) -> T
     flags42 = get(42)
     state.hip_wash = _bit(flags10, 0x80)
     state.woman_wash = _bit(flags10, 0x40)
+    state.one_key_hip = _bit(flags10, 0x10)
+    state.one_key_woman = _bit(flags10, 0x08)
     state.small_flush = _bit(flags10, 0x02)
+    state.woman_spa = _bit(flags10, 0x01)
     state.drying = _bit(flags12, 0x80)
+    state.cool_hot_clean = _bit(flags12, 0x20)
+    state.move_clean = _bit(flags12, 0x10)
+    state.pulse_clean = _bit(flags12, 0x08)
     state.nozzle_clean = _bit(flags12, 0x04)
     state.big_flush = _bit(flags12, 0x02)
     state.cover_open = _bit(flags14, 0x80)
@@ -435,6 +467,16 @@ def parse_status_payload(inner: bytes, previous: ToiletState | None = None) -> T
     state.error_code = get(24)
     state.has_error = bool(state.error_code or flags25 or flags26)
     state.auto_clean = _bit(flags42, 0x80)
+    if len(data) > 57:
+        state.hip_help = _bit(get(57), 0x20)
+    if len(data) > 59:
+        state.hip_wash_time = get(59) * 10
+    if len(data) > 60:
+        state.woman_wash_time = get(60) * 10
+    if len(data) > 65:
+        state.swing_width = get(65)
+    if len(data) > 78:
+        state.hip_massage = _bit(get(78), 0x02)
     if len(data) > 32:
         state.foam_mode = get(32)
     if len(data) > 33:
