@@ -14,8 +14,12 @@ from .const import (
     CMD_ATMOSPHERE_LIGHT,
     CMD_AUTO_CLEAN,
     CMD_AUTO_FOAM,
+    CMD_COOL_HOT,
     CMD_FOAM,
+    CMD_MASSAGE,
+    CMD_MOVE_CLEAN,
     CMD_NIGHT_LIGHT,
+    CMD_PULSE,
     CMD_SEAT_SMART_TEMP,
     CMD_STERILIZE_WATER,
     CMD_WATER_SMART_TEMP,
@@ -84,6 +88,24 @@ SWITCHES: tuple[ArrowSwitchDescription, ...] = (
         status_key="seat_smart_temp",
         command=CMD_SEAT_SMART_TEMP,
     ),
+    ArrowSwitchDescription(
+        key="move_clean",
+        translation_key="move_clean",
+        status_key="move_clean",
+        command=CMD_MOVE_CLEAN,
+    ),
+    ArrowSwitchDescription(
+        key="cool_hot_clean",
+        translation_key="cool_hot_clean",
+        status_key="cool_hot_clean",
+        command=CMD_COOL_HOT,
+    ),
+    ArrowSwitchDescription(
+        key="pulse_clean",
+        translation_key="pulse_clean",
+        status_key="pulse_active",
+        command=CMD_PULSE,
+    ),
 )
 
 
@@ -118,12 +140,16 @@ class ArrowToiletSwitch(ArrowToiletEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the function on."""
-        await self.coordinator.async_send_pairs(
-            [(self.entity_description.command, ORDER_ON)]
-        )
+        pairs = [(self.entity_description.command, ORDER_ON)]
+        if self.entity_description.key == "pulse_clean":
+            massage = (self.coordinator.data or {}).get("massage_class")
+            if not massage:
+                pairs.append((CMD_MASSAGE, ORDER_ON))
+        await self.coordinator.async_send_pairs(pairs)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the function off."""
-        await self.coordinator.async_send_pairs(
-            [(self.entity_description.command, ORDER_OFF)]
-        )
+        pairs = [(self.entity_description.command, ORDER_OFF)]
+        if self.entity_description.key == "pulse_clean":
+            pairs.append((CMD_MASSAGE, ORDER_OFF))
+        await self.coordinator.async_send_pairs(pairs)

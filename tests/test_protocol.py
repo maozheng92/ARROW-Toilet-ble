@@ -85,6 +85,22 @@ def test_inner_set_foam_shield() -> None:
     water_smart = build_inner_set([(108, 0)])
     assert seat_smart[4:6] == bytes([91, 1])
     assert water_smart[4:6] == bytes([108, 0])
+    hip_time = build_inner_set([(7, 9)])
+    woman_time = build_inner_set([(8, 12)])
+    swing = build_inner_set([(9, 4)])
+    cool_hot = build_inner_set([(20, 1)])
+    move = build_inner_set([(21, 0)])
+    pulse = build_inner_set([(27, 1)])
+    frequency = build_inner_set([(22, 2)])
+    one_key = build_inner_set([(6, 4)])
+    assert hip_time[4:6] == bytes([7, 9])
+    assert woman_time[4:6] == bytes([8, 12])
+    assert swing[4:6] == bytes([9, 4])
+    assert cool_hot[4:6] == bytes([20, 1])
+    assert move[4:6] == bytes([21, 0])
+    assert pulse[4:6] == bytes([27, 1])
+    assert frequency[4:6] == bytes([22, 2])
+    assert one_key[4:6] == bytes([6, 4])
 
 
 def test_pairing_key_uses_local_name() -> None:
@@ -155,8 +171,9 @@ def test_status_payload_flags() -> None:
     data[0] = 2  # water temp
     data[1] = 3  # seat temp
     data[4] = 1  # wind temp
-    data[10] = 0x80  # hip wash
-    data[12] = 0x02  # big flush
+    data[6] = 2  # pulse frequency
+    data[10] = 0x80 | 0x10 | 0x01  # hip wash + one-key hip + spa
+    data[12] = 0x02 | 0x20 | 0x10 | 0x08  # big flush + cool/hot + move + pulse
     data[14] = 0x80 | 0x20 | 0x04  # cover + night light + foam
     data[16] = 0x08  # seated
     data[18] = 0x20  # auto foam
@@ -164,6 +181,11 @@ def test_status_payload_flags() -> None:
     data[32] = 3  # foam on seat and male urination
     data[33] = 2  # medium concentration
     data[34] = 4  # foam level
+    data[57] = 0x20  # assist wash
+    data[59] = 9  # rear wash 90 seconds
+    data[60] = 12  # front wash 120 seconds
+    data[65] = 4  # swing width
+    data[78] = 0x02  # massage rear wash
     body = bytes([0x20, 0x03, 0x01, 0x00, *data])
     frame = bytes([0x3B, *body, twos_complement_checksum(body)])
     state = parse_status_payload(frame)
@@ -172,6 +194,17 @@ def test_status_payload_flags() -> None:
     assert state.seat_temp == 3
     assert state.wind_temp == 1
     assert state.hip_wash is True
+    assert state.one_key_hip is True
+    assert state.woman_spa is True
+    assert state.hip_help is True
+    assert state.hip_massage is True
+    assert state.move_clean is True
+    assert state.cool_hot_clean is True
+    assert state.pulse_clean is True
+    assert state.massage_class == 2
+    assert state.hip_wash_time == 90
+    assert state.woman_wash_time == 120
+    assert state.swing_width == 4
     assert state.big_flush is True
     assert state.cover_open is True
     assert state.night_light is True

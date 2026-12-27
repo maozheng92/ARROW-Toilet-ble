@@ -40,6 +40,11 @@
       "silent_flush": { "name": "Silent flush" },
       "hip_wash": { "name": "Rear wash" },
       "woman_wash": { "name": "Front wash" },
+      "one_key_hip_wash": { "name": "One-key rear wash" },
+      "one_key_woman_wash": { "name": "One-key front wash" },
+      "hip_massage": { "name": "Massage rear wash" },
+      "woman_spa": { "name": "SPA front wash" },
+      "hip_help": { "name": "Assist rear wash" },
       "stop": { "name": "Stop" },
       "dry": { "name": "Dry" },
       "open_cover": { "name": "Open lid" },
@@ -58,7 +63,11 @@
       "nozzle_position": { "name": "Nozzle position" },
       "wind_speed": { "name": "Dryer speed" },
       "foam_concentration": { "name": "Foam concentration" },
-      "foam_mode": { "name": "Foam trigger" }
+      "foam_mode": { "name": "Foam trigger" },
+      "hip_wash_time": { "name": "Rear wash duration" },
+      "woman_wash_time": { "name": "Front wash duration" },
+      "swing_width": { "name": "Swing width" },
+      "pulse_frequency": { "name": "Pulse frequency" }
     },
     "switch": {
       "night_light": { "name": "Night light" },
@@ -68,7 +77,10 @@
       "foam": { "name": "Foam shield" },
       "auto_foam": { "name": "Auto foam shield" },
       "water_smart_temp": { "name": "Water smart temperature" },
-      "seat_smart_temp": { "name": "Seat smart temperature" }
+      "seat_smart_temp": { "name": "Seat smart temperature" },
+      "move_clean": { "name": "Oscillating wash" },
+      "cool_hot_clean": { "name": "Hot and cold wash" },
+      "pulse_clean": { "name": "Pulse wash" }
     },
     "sensor": {
       "water_temp_gear": { "name": "Water temperature gear" },
@@ -85,6 +97,9 @@
       "seat_open": { "name": "Seat" },
       "hip_wash_active": { "name": "Rear wash" },
       "woman_wash_active": { "name": "Front wash" },
+      "one_key_hip_active": { "name": "One-key rear wash" },
+      "one_key_woman_active": { "name": "One-key front wash" },
+      "pulse_clean_active": { "name": "Pulse wash" },
       "drying": { "name": "Drying" },
       "foam_active": { "name": "Foam shield" },
       "problem": { "name": "Problem" },

@@ -18,12 +18,17 @@ from .const import (
     DOMAIN,
     ORDER_BIG_FLUSH,
     ORDER_COVER_OPEN,
+    ORDER_HIP_HELP,
+    ORDER_HIP_MASSAGE,
     ORDER_HIP_WASH,
     ORDER_OFF,
     ORDER_ON,
+    ORDER_ONE_KEY_HIP,
+    ORDER_ONE_KEY_WOMAN,
     ORDER_SEAT_OPEN,
     ORDER_SILENT_FLUSH,
     ORDER_SMALL_FLUSH,
+    ORDER_WOMAN_SPA,
     ORDER_WOMAN_WASH,
 )
 from .coordinator import ArrowToiletCoordinator
@@ -63,6 +68,31 @@ BUTTONS: tuple[ArrowButtonDescription, ...] = (
         key="woman_wash",
         translation_key="woman_wash",
         pairs=((CMD_CLEAN_MODE, ORDER_WOMAN_WASH),),
+    ),
+    ArrowButtonDescription(
+        key="one_key_hip_wash",
+        translation_key="one_key_hip_wash",
+        pairs=((CMD_CLEAN_MODE, ORDER_ONE_KEY_HIP),),
+    ),
+    ArrowButtonDescription(
+        key="one_key_woman_wash",
+        translation_key="one_key_woman_wash",
+        pairs=((CMD_CLEAN_MODE, ORDER_ONE_KEY_WOMAN),),
+    ),
+    ArrowButtonDescription(
+        key="hip_massage",
+        translation_key="hip_massage",
+        pairs=((CMD_CLEAN_MODE, ORDER_HIP_MASSAGE),),
+    ),
+    ArrowButtonDescription(
+        key="woman_spa",
+        translation_key="woman_spa",
+        pairs=((CMD_CLEAN_MODE, ORDER_WOMAN_SPA),),
+    ),
+    ArrowButtonDescription(
+        key="hip_help",
+        translation_key="hip_help",
+        pairs=((CMD_CLEAN_MODE, ORDER_HIP_HELP),),
     ),
     ArrowButtonDescription(
         key="stop",
