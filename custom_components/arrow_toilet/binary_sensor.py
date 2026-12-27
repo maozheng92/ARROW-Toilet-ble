@@ -63,6 +63,12 @@ BINARY_SENSORS: tuple[ArrowBinaryDescription, ...] = (
         device_class=BinarySensorDeviceClass.RUNNING,
     ),
     ArrowBinaryDescription(
+        key="foam",
+        translation_key="foam_active",
+        status_key="foam",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+    ArrowBinaryDescription(
         key="problem",
         translation_key="problem",
         status_key="has_error",

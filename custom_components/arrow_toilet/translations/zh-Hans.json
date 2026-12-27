@@ -46,7 +46,6 @@
       "close_cover": { "name": "关盖" },
       "open_seat": { "name": "开圈" },
       "close_seat": { "name": "关圈" },
-      "foam": { "name": "泡沫盾" },
       "nozzle_clean": { "name": "喷枪清洁" },
       "refresh": { "name": "刷新状态" },
       "disconnect": { "name": "断开蓝牙" }
@@ -57,13 +56,17 @@
       "wind_temp": { "name": "风温档位" },
       "water_pressure": { "name": "水压档位" },
       "nozzle_position": { "name": "喷嘴位置" },
-      "wind_speed": { "name": "烘干风速" }
+      "wind_speed": { "name": "烘干风速" },
+      "foam_concentration": { "name": "泡沫盾浓度" },
+      "foam_mode": { "name": "泡沫盾触发" }
     },
     "switch": {
       "night_light": { "name": "夜灯" },
       "atmosphere_light": { "name": "氛围灯" },
       "auto_clean": { "name": "智慧清洁" },
-      "sterilized_water": { "name": "电解水" }
+      "sterilized_water": { "name": "电解水" },
+      "foam": { "name": "泡沫盾" },
+      "auto_foam": { "name": "自动泡沫盾" }
     },
     "sensor": {
       "water_temp_gear": { "name": "水温档位" },
@@ -81,6 +84,7 @@
       "hip_wash_active": { "name": "臀洗中" },
       "woman_wash_active": { "name": "妇洗中" },
       "drying": { "name": "烘干中" },
+      "foam_active": { "name": "泡沫盾" },
       "problem": { "name": "故障" },
       "connected": { "name": "蓝牙连接" }
     }

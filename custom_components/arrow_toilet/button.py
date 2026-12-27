@@ -14,7 +14,6 @@ from .const import (
     CMD_COVER,
     CMD_DRY,
     CMD_FLUSH,
-    CMD_FOAM,
     CMD_NOZZLE_CLEAN,
     DOMAIN,
     ORDER_BIG_FLUSH,
@@ -94,11 +93,6 @@ BUTTONS: tuple[ArrowButtonDescription, ...] = (
         key="close_seat",
         translation_key="close_seat",
         pairs=((CMD_COVER, ORDER_COVER_OPEN),),
-    ),
-    ArrowButtonDescription(
-        key="foam",
-        translation_key="foam",
-        pairs=((CMD_FOAM, ORDER_ON),),
     ),
     ArrowButtonDescription(
         key="nozzle_clean",
