@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .capabilities import unsupported_entity_keys
 from .const import (
     CMD_FOAM_CONCENTRATION,
     CMD_FOAM_MODE,
@@ -143,7 +144,12 @@ async def async_setup_entry(
 ) -> None:
     """Set up ARROW selects."""
     coordinator: ArrowToiletCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(ArrowToiletSelect(coordinator, description) for description in SELECTS)
+    hidden = unsupported_entity_keys(coordinator.local_name)
+    async_add_entities(
+        ArrowToiletSelect(coordinator, description)
+        for description in SELECTS
+        if description.key not in hidden
+    )
 
 
 class ArrowToiletSelect(ArrowToiletEntity, SelectEntity):

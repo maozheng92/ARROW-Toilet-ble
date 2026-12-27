@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .capabilities import unsupported_entity_keys
 from .const import DOMAIN
 from .coordinator import ArrowToiletCoordinator
 from .entity import ArrowToiletEntity
@@ -108,8 +109,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up ARROW binary sensors."""
     coordinator: ArrowToiletCoordinator = hass.data[DOMAIN][entry.entry_id]
+    hidden = unsupported_entity_keys(coordinator.local_name)
     async_add_entities(
-        ArrowToiletBinarySensor(coordinator, description) for description in BINARY_SENSORS
+        ArrowToiletBinarySensor(coordinator, description)
+        for description in BINARY_SENSORS
+        if description.key not in hidden
     )
 
 

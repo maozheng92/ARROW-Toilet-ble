@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .capabilities import unsupported_entity_keys
 from .const import (
     CMD_ATMOSPHERE_LIGHT,
     CMD_AUTO_CLEAN,
@@ -116,7 +117,12 @@ async def async_setup_entry(
 ) -> None:
     """Set up ARROW switches."""
     coordinator: ArrowToiletCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(ArrowToiletSwitch(coordinator, description) for description in SWITCHES)
+    hidden = unsupported_entity_keys(coordinator.local_name)
+    async_add_entities(
+        ArrowToiletSwitch(coordinator, description)
+        for description in SWITCHES
+        if description.key not in hidden
+    )
 
 
 class ArrowToiletSwitch(ArrowToiletEntity, SwitchEntity):
