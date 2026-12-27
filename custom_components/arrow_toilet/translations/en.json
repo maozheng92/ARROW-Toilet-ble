@@ -66,7 +66,9 @@
       "auto_clean": { "name": "Auto clean" },
       "sterilized_water": { "name": "Electrolyzed water" },
       "foam": { "name": "Foam shield" },
-      "auto_foam": { "name": "Auto foam shield" }
+      "auto_foam": { "name": "Auto foam shield" },
+      "water_smart_temp": { "name": "Water smart temperature" },
+      "seat_smart_temp": { "name": "Seat smart temperature" }
     },
     "sensor": {
       "water_temp_gear": { "name": "Water temperature gear" },

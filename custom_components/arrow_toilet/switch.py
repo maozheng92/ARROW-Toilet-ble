@@ -16,7 +16,9 @@ from .const import (
     CMD_AUTO_FOAM,
     CMD_FOAM,
     CMD_NIGHT_LIGHT,
+    CMD_SEAT_SMART_TEMP,
     CMD_STERILIZE_WATER,
+    CMD_WATER_SMART_TEMP,
     DOMAIN,
     ORDER_OFF,
     ORDER_ON,
@@ -69,6 +71,18 @@ SWITCHES: tuple[ArrowSwitchDescription, ...] = (
         translation_key="auto_foam",
         status_key="auto_foam",
         command=CMD_AUTO_FOAM,
+    ),
+    ArrowSwitchDescription(
+        key="water_smart_temp",
+        translation_key="water_smart_temp",
+        status_key="water_smart_temp",
+        command=CMD_WATER_SMART_TEMP,
+    ),
+    ArrowSwitchDescription(
+        key="seat_smart_temp",
+        translation_key="seat_smart_temp",
+        status_key="seat_smart_temp",
+        command=CMD_SEAT_SMART_TEMP,
     ),
 )
 

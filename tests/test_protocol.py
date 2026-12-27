@@ -81,6 +81,10 @@ def test_inner_set_foam_shield() -> None:
     assert mode[4:6] == bytes([89, 3])
     auto = build_inner_set([(66, 1)])
     assert auto[4:6] == bytes([66, 1])
+    seat_smart = build_inner_set([(91, 1)])
+    water_smart = build_inner_set([(108, 0)])
+    assert seat_smart[4:6] == bytes([91, 1])
+    assert water_smart[4:6] == bytes([108, 0])
 
 
 def test_pairing_key_uses_local_name() -> None:
@@ -156,6 +160,7 @@ def test_status_payload_flags() -> None:
     data[14] = 0x80 | 0x20 | 0x04  # cover + night light + foam
     data[16] = 0x08  # seated
     data[18] = 0x20  # auto foam
+    data[29] = 0x80 | 0x20  # water and seat smart temperature
     data[32] = 3  # foam on seat and male urination
     data[33] = 2  # medium concentration
     data[34] = 4  # foam level
@@ -176,6 +181,8 @@ def test_status_payload_flags() -> None:
     assert state.foam_mode == 3
     assert state.foam_concentration == 2
     assert state.foam_level == 4
+    assert state.water_smart_temp is True
+    assert state.seat_smart_temp is True
 
 
 def test_control_roundtrip_after_session() -> None:

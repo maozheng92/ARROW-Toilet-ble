@@ -334,6 +334,8 @@ class ToiletState:
     auto_clean: bool = False
     nozzle_clean: bool = False
     sterilized_water: bool = False
+    water_smart_temp: bool = False
+    seat_smart_temp: bool = False
     save_power: bool = False
     error_code: int | None = None
     has_error: bool = False
@@ -368,6 +370,8 @@ class ToiletState:
             "auto_clean": self.auto_clean,
             "nozzle_clean": self.nozzle_clean,
             "sterilized_water": self.sterilized_water,
+            "water_smart_temp": self.water_smart_temp,
+            "seat_smart_temp": self.seat_smart_temp,
             "save_power": self.save_power,
             "error_code": self.error_code,
             "has_error": self.has_error,
@@ -409,6 +413,7 @@ def parse_status_payload(inner: bytes, previous: ToiletState | None = None) -> T
     flags20 = get(20)
     flags25 = get(25)
     flags26 = get(26)
+    flags29 = get(29)
     flags42 = get(42)
     state.hip_wash = _bit(flags10, 0x80)
     state.woman_wash = _bit(flags10, 0x40)
@@ -422,6 +427,8 @@ def parse_status_payload(inner: bytes, previous: ToiletState | None = None) -> T
     state.atmosphere_light = _bit(flags14, 0x10)
     state.foam = _bit(flags14, 0x04)
     state.sterilized_water = _bit(flags14, 0x02)
+    state.water_smart_temp = _bit(flags29, 0x80)
+    state.seat_smart_temp = _bit(flags29, 0x20)
     state.auto_foam = _bit(flags18, 0x20)
     state.seated = _bit(flags16, 0x08)
     state.save_power = _bit(flags20, 0x80)
