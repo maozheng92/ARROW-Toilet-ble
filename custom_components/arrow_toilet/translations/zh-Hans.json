@@ -66,7 +66,9 @@
       "auto_clean": { "name": "智慧清洁" },
       "sterilized_water": { "name": "电解水" },
       "foam": { "name": "泡沫盾" },
-      "auto_foam": { "name": "自动泡沫盾" }
+      "auto_foam": { "name": "自动泡沫盾" },
+      "water_smart_temp": { "name": "水温智慧温感" },
+      "seat_smart_temp": { "name": "座温智慧温感" }
     },
     "sensor": {
       "water_temp_gear": { "name": "水温档位" },
