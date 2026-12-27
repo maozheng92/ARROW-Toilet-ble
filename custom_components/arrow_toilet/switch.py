@@ -13,6 +13,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import (
     CMD_ATMOSPHERE_LIGHT,
     CMD_AUTO_CLEAN,
+    CMD_AUTO_FOAM,
+    CMD_FOAM,
     CMD_NIGHT_LIGHT,
     CMD_STERILIZE_WATER,
     DOMAIN,
@@ -55,6 +57,18 @@ SWITCHES: tuple[ArrowSwitchDescription, ...] = (
         translation_key="sterilized_water",
         status_key="sterilized_water",
         command=CMD_STERILIZE_WATER,
+    ),
+    ArrowSwitchDescription(
+        key="foam",
+        translation_key="foam",
+        status_key="foam",
+        command=CMD_FOAM,
+    ),
+    ArrowSwitchDescription(
+        key="auto_foam",
+        translation_key="auto_foam",
+        status_key="auto_foam",
+        command=CMD_AUTO_FOAM,
     ),
 )
 

@@ -69,6 +69,20 @@ def test_inner_set_flush() -> None:
     assert twos_complement_checksum(frame[1:-1]) == frame[-1]
 
 
+def test_inner_set_foam_shield() -> None:
+    start = build_inner_set([(31, 1)])
+    stop = build_inner_set([(31, 0)])
+    assert start[4:6] == bytes([31, 1])
+    assert stop[4:6] == bytes([31, 0])
+    assert twos_complement_checksum(start[1:-1]) == start[-1]
+    concentration = build_inner_set([(90, 2)])
+    assert concentration[4:6] == bytes([90, 2])
+    mode = build_inner_set([(89, 3)])
+    assert mode[4:6] == bytes([89, 3])
+    auto = build_inner_set([(66, 1)])
+    assert auto[4:6] == bytes([66, 1])
+
+
 def test_pairing_key_uses_local_name() -> None:
     key = pairing_key_material("ARROW_AD817Q-1")
     assert len(key) == 16
@@ -139,8 +153,12 @@ def test_status_payload_flags() -> None:
     data[4] = 1  # wind temp
     data[10] = 0x80  # hip wash
     data[12] = 0x02  # big flush
-    data[14] = 0x80 | 0x20  # cover + night light
+    data[14] = 0x80 | 0x20 | 0x04  # cover + night light + foam
     data[16] = 0x08  # seated
+    data[18] = 0x20  # auto foam
+    data[32] = 3  # foam on seat and male urination
+    data[33] = 2  # medium concentration
+    data[34] = 4  # foam level
     body = bytes([0x20, 0x03, 0x01, 0x00, *data])
     frame = bytes([0x3B, *body, twos_complement_checksum(body)])
     state = parse_status_payload(frame)
@@ -153,6 +171,11 @@ def test_status_payload_flags() -> None:
     assert state.cover_open is True
     assert state.night_light is True
     assert state.seated is True
+    assert state.foam is True
+    assert state.auto_foam is True
+    assert state.foam_mode == 3
+    assert state.foam_concentration == 2
+    assert state.foam_level == 4
 
 
 def test_control_roundtrip_after_session() -> None:

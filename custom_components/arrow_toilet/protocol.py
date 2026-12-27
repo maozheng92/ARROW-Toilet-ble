@@ -327,6 +327,9 @@ class ToiletState:
     night_light: bool = False
     atmosphere_light: bool = False
     foam: bool = False
+    auto_foam: bool = False
+    foam_mode: int | None = None
+    foam_concentration: int | None = None
     seated: bool = False
     auto_clean: bool = False
     nozzle_clean: bool = False
@@ -358,6 +361,9 @@ class ToiletState:
             "night_light": self.night_light,
             "atmosphere_light": self.atmosphere_light,
             "foam": self.foam,
+            "auto_foam": self.auto_foam,
+            "foam_mode": self.foam_mode,
+            "foam_concentration": self.foam_concentration,
             "seated": self.seated,
             "auto_clean": self.auto_clean,
             "nozzle_clean": self.nozzle_clean,
@@ -399,6 +405,7 @@ def parse_status_payload(inner: bytes, previous: ToiletState | None = None) -> T
     flags12 = get(12)
     flags14 = get(14)
     flags16 = get(16)
+    flags18 = get(18)
     flags20 = get(20)
     flags25 = get(25)
     flags26 = get(26)
@@ -415,11 +422,16 @@ def parse_status_payload(inner: bytes, previous: ToiletState | None = None) -> T
     state.atmosphere_light = _bit(flags14, 0x10)
     state.foam = _bit(flags14, 0x04)
     state.sterilized_water = _bit(flags14, 0x02)
+    state.auto_foam = _bit(flags18, 0x20)
     state.seated = _bit(flags16, 0x08)
     state.save_power = _bit(flags20, 0x80)
     state.error_code = get(24)
     state.has_error = bool(state.error_code or flags25 or flags26)
     state.auto_clean = _bit(flags42, 0x80)
+    if len(data) > 32:
+        state.foam_mode = get(32)
+    if len(data) > 33:
+        state.foam_concentration = get(33)
     if len(data) > 34:
         state.foam_level = get(34)
     if len(data) > 77:

@@ -46,7 +46,6 @@
       "close_cover": { "name": "Close lid" },
       "open_seat": { "name": "Open seat" },
       "close_seat": { "name": "Close seat" },
-      "foam": { "name": "Foam shield" },
       "nozzle_clean": { "name": "Nozzle clean" },
       "refresh": { "name": "Refresh status" },
       "disconnect": { "name": "Disconnect Bluetooth" }
@@ -57,13 +56,17 @@
       "wind_temp": { "name": "Dryer temperature gear" },
       "water_pressure": { "name": "Water pressure gear" },
       "nozzle_position": { "name": "Nozzle position" },
-      "wind_speed": { "name": "Dryer speed" }
+      "wind_speed": { "name": "Dryer speed" },
+      "foam_concentration": { "name": "Foam concentration" },
+      "foam_mode": { "name": "Foam trigger" }
     },
     "switch": {
       "night_light": { "name": "Night light" },
       "atmosphere_light": { "name": "Atmosphere light" },
       "auto_clean": { "name": "Auto clean" },
-      "sterilized_water": { "name": "Electrolyzed water" }
+      "sterilized_water": { "name": "Electrolyzed water" },
+      "foam": { "name": "Foam shield" },
+      "auto_foam": { "name": "Auto foam shield" }
     },
     "sensor": {
       "water_temp_gear": { "name": "Water temperature gear" },
@@ -81,6 +84,7 @@
       "hip_wash_active": { "name": "Rear wash" },
       "woman_wash_active": { "name": "Front wash" },
       "drying": { "name": "Drying" },
+      "foam_active": { "name": "Foam shield" },
       "problem": { "name": "Problem" },
       "connected": { "name": "Bluetooth connection" }
     }
