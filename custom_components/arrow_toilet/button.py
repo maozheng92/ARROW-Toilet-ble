@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .capabilities import unsupported_entity_keys
 from .const import (
     CMD_CLEAN_MODE,
     CMD_COVER,
@@ -149,7 +150,12 @@ async def async_setup_entry(
 ) -> None:
     """Set up ARROW buttons."""
     coordinator: ArrowToiletCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(ArrowToiletButton(coordinator, description) for description in BUTTONS)
+    hidden = unsupported_entity_keys(coordinator.local_name)
+    async_add_entities(
+        ArrowToiletButton(coordinator, description)
+        for description in BUTTONS
+        if description.key not in hidden
+    )
 
 
 class ArrowToiletButton(ArrowToiletEntity, ButtonEntity):
