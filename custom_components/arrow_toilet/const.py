@@ -9,7 +9,8 @@ CONF_ADDRESS = "address"
 CONF_LOCAL_NAME = "local_name"
 CONF_IDLE_DISCONNECT = "idle_disconnect"
 
-DEFAULT_IDLE_DISCONNECT = 60
+DEFAULT_IDLE_DISCONNECT = 0
+KEEPALIVE_INTERVAL = 30
 
 # Advertised names used by 箭牌智联.
 LOCAL_NAME_PREFIX = "ARROW_"

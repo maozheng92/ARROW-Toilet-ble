@@ -15,7 +15,7 @@
 - 泡沫盾开关，以及泡沫盾浓度、触发方式
 - 夜灯、氛围灯、智慧清洁、电解水、自动泡沫盾、水温智慧温感、座温智慧温感、移动清洗、冷热交替、脉冲清洗开关。AKB1132-P 不显示脉冲清洗。
 - 着座、盖板、座圈、清洗/烘干/泡沫盾状态、故障和电控版本
-- 默认空闲 60 秒后断开蓝牙，方便手机小程序继续使用
+- 默认保持蓝牙连接，并每 30 秒查询一次状态。马桶通常只允许一个连接；要用小程序时，按下集成里的断开按钮，或在选项里把空闲断开秒数设为大于 0
 
 ## 安装
 
@@ -28,7 +28,7 @@
 
 ## 使用注意
 
-- 马桶 BLE 通常只允许一个连接。小程序占用时，HA 无法控制。
+- 马桶 BLE 通常只允许一个连接。小程序占用时，HA 无法控制。HA 保持连接时，小程序也连不上，先按断开按钮再打开小程序。
 - 握手密钥依赖广播名。如果手动添加，请填写设备广播名，例如 `ARROW_AD817Q-1`。
 - 若日志出现 GATT 服务未找到或配对超时，先断开小程序蓝牙，并确认 Home Assistant 能看到该马桶的广播名。0.1.3 会同时识别“载荷长度”和“整包长度”两种回包。
 - 档位按设备回读的原始档位显示，不同型号的最高档可能不同。
@@ -42,5 +42,5 @@
 
 ```bash
 python3 -m pip install cryptography pytest
-python3 -m pytest tests/test_protocol.py tests/test_gatt.py tests/test_capabilities.py
+python3 -m pytest tests/test_protocol.py tests/test_gatt.py tests/test_capabilities.py tests/test_connection.py
 ```

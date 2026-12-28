@@ -20,6 +20,7 @@ from .const import (
     CONF_LOCAL_NAME,
     DEFAULT_IDLE_DISCONNECT,
     DOMAIN,
+    KEEPALIVE_INTERVAL,
     LOCAL_NAME_PREFIX,
 )
 from .protocol import (
@@ -56,6 +57,7 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._session_event = asyncio.Event()
         self._status_event = asyncio.Event()
         self._idle_handle: asyncio.TimerHandle | None = None
+        self._keepalive_handle: asyncio.TimerHandle | None = None
         self._pairing = False
         self._rx_chunks = 0
         self._last_rx = b""
@@ -71,6 +73,7 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_shutdown(self) -> None:
         """Disconnect and cancel timers."""
         self._cancel_idle()
+        self._cancel_keepalive()
         await self.client.async_disconnect()
 
     async def async_connect_and_sync(self) -> None:
@@ -103,6 +106,7 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_disconnect(self) -> None:
         """Release the BLE link so the mini-program can connect."""
         self._cancel_idle()
+        self._cancel_keepalive()
         await self.client.async_disconnect()
         self.available = False
         self.async_set_updated_data(self.session.state.as_dict())
@@ -302,20 +306,55 @@ class ArrowToiletCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _handle_disconnect(self) -> None:
+        self._cancel_idle()
+        self._cancel_keepalive()
         self.available = False
         self.session.reset()
         self.async_set_updated_data(self.session.state.as_dict())
 
     def _arm_idle(self) -> None:
         self._cancel_idle()
+        self._cancel_keepalive()
         timeout = self.idle_disconnect
         if timeout <= 0:
+            if self.client.connected:
+                self._schedule_keepalive()
             return
         self._idle_handle = self.hass.loop.call_later(
             timeout, lambda: self.hass.async_create_task(self.async_disconnect())
         )
 
+    def _schedule_keepalive(self) -> None:
+        self._cancel_keepalive()
+        self._keepalive_handle = self.hass.loop.call_later(
+            KEEPALIVE_INTERVAL,
+            lambda: self.hass.async_create_task(self._async_keepalive()),
+        )
+
+    async def _async_keepalive(self) -> None:
+        """Query status so a held BLE link stays active and state stays current."""
+        self._keepalive_handle = None
+        if self.idle_disconnect > 0 or not self.client.connected:
+            return
+        try:
+            async with self._command_lock:
+                if (
+                    self.idle_disconnect <= 0
+                    and self.client.connected
+                    and self.session.session_key
+                ):
+                    await self._async_query_status()
+        except Exception:  # noqa: BLE001 - a dropped link is handled by disconnect
+            _LOGGER.debug("Keepalive query failed for %s", self.address, exc_info=True)
+        if self.idle_disconnect <= 0 and self.client.connected:
+            self._schedule_keepalive()
+
     def _cancel_idle(self) -> None:
         if self._idle_handle is not None:
             self._idle_handle.cancel()
             self._idle_handle = None
+
+    def _cancel_keepalive(self) -> None:
+        if self._keepalive_handle is not None:
+            self._keepalive_handle.cancel()
+            self._keepalive_handle = None
